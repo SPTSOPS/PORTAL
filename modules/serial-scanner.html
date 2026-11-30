@@ -3,206 +3,75 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>WALKIEDATA Connection Test</title>
+  <title>WALKIEDATA Retrieval Check</title>
   <style>
-    * {
-      box-sizing: border-box;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    }
-    body {
-      margin: 0;
-      padding: 16px;
-      background: #f1f5f9;
-      color: #0f172a;
-    }
-    .header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 12px;
-      gap: 10px;
-    }
-    h2 {
-      margin: 0;
-      font-size: 18px;
-      color: #115e78;
-    }
-    button {
-      background: #115e78;
-      color: #fff;
-      border: none;
-      padding: 10px 16px;
-      border-radius: 8px;
-      font-size: 14px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    button:disabled {
-      opacity: 0.6;
-    }
-    .status-box {
-      padding: 12px;
-      border-radius: 8px;
-      background: #ffffff;
-      border: 1px solid #cbd5e1;
-      margin-bottom: 14px;
-      font-size: 13px;
-      line-height: 1.45;
-      word-break: break-word;
-    }
-    .status-box.ok {
-      background: #f0fdf4;
-      border-color: #86efac;
-      color: #166534;
-    }
-    .status-box.err {
-      background: #fef2f2;
-      border-color: #fca5a5;
-      color: #991b1b;
-    }
-    .table-wrap {
-      overflow-x: auto;
-      background: #ffffff;
-      border: 1px solid #cbd5e1;
-      border-radius: 10px;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 12px;
-      white-space: nowrap;
-    }
-    th {
-      background: #115e78;
-      color: #ffffff;
-      text-align: left;
-      padding: 9px 10px;
-      position: sticky;
-      top: 0;
-    }
-    td {
-      padding: 8px 10px;
-      border-bottom: 1px solid #e2e8f0;
-    }
-    tr:nth-child(even) td {
-      background: #f8fafc;
-    }
-    pre {
-      background: #0f172a;
-      color: #e2e8f0;
-      padding: 12px;
-      border-radius: 8px;
-      font-size: 11px;
-      overflow-x: auto;
-      margin-top: 14px;
-      max-height: 250px;
-    }
+    body { font-family: sans-serif; padding: 16px; background: #f1f5f9; color: #0f172a; }
+    .box { padding: 12px; border-radius: 8px; background: #fff; border: 1px solid #cbd5e1; margin-bottom: 12px; word-break: break-word; }
+    .ok { background: #dcfce7; border-color: #86efac; color: #166534; }
+    .err { background: #fee2e2; border-color: #fca5a5; color: #991b1b; }
+    button { background: #115e78; color: #fff; border: none; padding: 10px 16px; border-radius: 8px; font-weight: bold; cursor: pointer; margin-bottom: 12px; }
+    .wrap { overflow-x: auto; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; white-space: nowrap; }
+    th { background: #115e78; color: #fff; padding: 8px; text-align: left; }
+    td { padding: 7px 8px; border-bottom: 1px solid #e2e8f0; }
   </style>
 </head>
 <body>
 
-  <div class="header">
-    <h2>WALKIEDATA Retrieval Check</h2>
-    <button id="reloadBtn" onclick="fetchWalkieTable()">Reload Data</button>
-  </div>
-
-  <div id="statusBox" class="status-box">Starting connection test...</div>
-
-  <div class="table-wrap" id="tableContainer"></div>
-
-  <pre id="rawDebug" style="display:none;"></pre>
+  <h3>WALKIEDATA Connection Test</h3>
+  <button type="button" onclick="runTest()">Run Test Now</button>
+  <div id="status" class="box">Waiting for JavaScript... (If this never changes, open this file in Chrome/Edge, not a file viewer)</div>
+  <div class="wrap" id="output"></div>
 
   <script>
-    const API_URL = "https://default227dccee4218411f91e74dabddf0f5.f8.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/20/workflows/709a9af9ff1e40dfa1a2d7b7c2e26f73/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=ZoGeB3OVNnmrU41yCRKQOTSZHzWWPYc_9fg3J6zTXI0";
+    const URL_ENDPOINT = "https://default227dccee4218411f91e74dabddf0f5.f8.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/20/workflows/709a9af9ff1e40dfa1a2d7b7c2e26f73/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=ZoGeB3OVNnmrU41yCRKQOTSZHzWWPYc_9fg3J6zTXI0";
 
-    // Decode Power Automate OData column names (e.g., Asset No_x002e_ -> Asset No.)
-    function decodeKey(key) {
-      return key.replace(/_x([0-9a-fA-F]{4})_/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+    function decodeCol(k) {
+      return k.replace(/_x([0-9a-fA-F]{4})_/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
     }
 
-    function escapeHtml(val) {
-      return String(val ?? "")
-        .replace(/&/g, "&")
-        .replace(/</g, "<")
-        .replace(/>/g, ">")
-        .replace(/"/g, """);
-    }
-
-    async function fetchWalkieTable() {
-      const statusBox = document.getElementById("statusBox");
-      const tableContainer = document.getElementById("tableContainer");
-      const rawDebug = document.getElementById("rawDebug");
-      const btn = document.getElementById("reloadBtn");
-
-      btn.disabled = true;
-      statusBox.className = "status-box";
-      statusBox.innerHTML = "Connecting to Power Automate flow...";
-      tableContainer.innerHTML = "";
-      rawDebug.style.display = "none";
+    async function runTest() {
+      const st = document.getElementById("status");
+      const out = document.getElementById("output");
+      st.className = "box";
+      st.textContent = "JS Running: Sending request to Power Automate...";
+      out.innerHTML = "";
 
       try {
-        // 1. Try POST first
-        let res = await fetch(API_URL, { method: "POST" });
-
-        // 2. If trigger was configured as GET only (405/400), automatically retry with GET
+        let res = await fetch(URL_ENDPOINT, { method: "POST" });
         if (res.status === 405 || res.status === 400) {
-          statusBox.innerHTML = `POST returned ${res.status}, retrying with GET...`;
-          res = await fetch(API_URL, { method: "GET" });
+          st.textContent = "POST returned " + res.status + ", trying GET...";
+          res = await fetch(URL_ENDPOINT, { method: "GET" });
         }
 
-        const rawText = await res.text();
-
+        const txt = await res.text();
         if (!res.ok) {
-          throw new Error(`HTTP ${res.status} (${res.statusText}) — ${rawText}`);
+          throw new Error("HTTP " + res.status + ": " + txt);
         }
 
-        if (!rawText || rawText.trim() === "") {
-          throw new Error("HTTP 200 OK received, but Response Body is completely empty.");
+        const json = JSON.parse(txt);
+        const rows = Array.isArray(json) ? json : (json.value || json.body || []);
+
+        st.className = "box ok";
+        st.textContent = "SUCCESS: Loaded " + rows.length + " rows from WALKIEDATA.";
+
+        if (rows.length > 0) {
+          const keys = Object.keys(rows[0]).filter(k => !k.startsWith("@odata") && k !== "ItemInternalId");
+          let html = "<table><thead><tr>" + keys.map(k => "<th>" + decodeCol(k) + "</th>").join("") + "</tr></thead><tbody>";
+          rows.forEach(r => {
+            html += "<tr>" + keys.map(k => "<td>" + (r[k] ?? "") + "</td>").join("") + "</tr>";
+          });
+          html += "</tbody></table>";
+          out.innerHTML = html;
         }
-
-        let parsed;
-        try {
-          parsed = JSON.parse(rawText);
-        } catch (e) {
-          rawDebug.style.display = "block";
-          rawDebug.textContent = rawText;
-          throw new Error("Response is not valid JSON. See raw output below.");
-        }
-
-        // Extract array whether returned directly [...] or wrapped in { value: [...] } or { body: [...] }
-        const rows = Array.isArray(parsed)
-          ? parsed
-          : (Array.isArray(parsed.value) ? parsed.value : (Array.isArray(parsed.body) ? parsed.body : []));
-
-        if (rows.length === 0) {
-          rawDebug.style.display = "block";
-          rawDebug.textContent = JSON.stringify(parsed, null, 2);
-          throw new Error("Connected successfully, but 0 rows were found in the returned JSON.");
-        }
-
-        statusBox.className = "status-box ok";
-        statusBox.innerHTML = `<b>SUCCESS:</b> Retrieved <b>${rows.length} rows</b> from WALKIEDATA at ${new Date().toLocaleTimeString()}.`;
-
-        // Build dynamic table headers from all columns (excluding internal @odata metadata)
-        const rawKeys = Object.keys(rows[0]).filter(k => !k.startsWith("@odata") && k !== "ItemInternalId");
-
-        const thead = `<thead><tr>${rawKeys.map(k => `<th>${escapeHtml(decodeKey(k))}</th>`).join("")}</tr></thead>`;
-        const tbody = `<tbody>${rows.map(row => {
-          return `<tr>${rawKeys.map(k => `<td>${escapeHtml(String(row[k] ?? "").trim())}</td>`).join("")}</tr>`;
-        }).join("")}</tbody>`;
-
-        tableContainer.innerHTML = `<table>${thead}${tbody}</table>`;
-
-      } catch (err) {
-        statusBox.className = "status-box err";
-        statusBox.innerHTML = `<b>FAILED TO LOAD DATA:</b><br>${escapeHtml(err.message)}`;
-      } finally {
-        btn.disabled = false;
+      } catch (e) {
+        st.className = "box err";
+        st.textContent = "ERROR: " + e.message;
       }
     }
 
-    // Run automatically when page opens
-    window.addEventListener("DOMContentLoaded", fetchWalkieTable);
+    // Trigger immediately
+    runTest();
   </script>
 </body>
 </html>
