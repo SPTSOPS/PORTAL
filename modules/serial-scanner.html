@@ -2,76 +2,719 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>WALKIEDATA Retrieval Check</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Walkie Talkie Serial Number</title>
   <style>
-    body { font-family: sans-serif; padding: 16px; background: #f1f5f9; color: #0f172a; }
-    .box { padding: 12px; border-radius: 8px; background: #fff; border: 1px solid #cbd5e1; margin-bottom: 12px; word-break: break-word; }
-    .ok { background: #dcfce7; border-color: #86efac; color: #166534; }
-    .err { background: #fee2e2; border-color: #fca5a5; color: #991b1b; }
-    button { background: #115e78; color: #fff; border: none; padding: 10px 16px; border-radius: 8px; font-weight: bold; cursor: pointer; margin-bottom: 12px; }
-    .wrap { overflow-x: auto; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; }
-    table { width: 100%; border-collapse: collapse; font-size: 12px; white-space: nowrap; }
-    th { background: #115e78; color: #fff; padding: 8px; text-align: left; }
-    td { padding: 7px 8px; border-bottom: 1px solid #e2e8f0; }
+    :root {
+      --header-teal: #11627e;
+      --pill-active: #11627e;
+      --pill-inactive: #c9dce2;
+      --dark-border: #0a2530;
+      --scan-blue: #18a0fb;
+      --bg-gray: #eff3f6;
+      --card-border: #e2e8f0;
+      --danger-bg: #fee2e2;
+      --danger-text: #dc2626;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      background-color: #dde3e8;
+      display: flex;
+      justify-content: center;
+    }
+
+    /* Full Viewport Height Mobile Container */
+    .phone-shell {
+      width: 100%;
+      max-width: 430px;
+      height: 100dvh;
+      max-height: 100dvh;
+      background-color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.12);
+    }
+
+    /* Top Teal Navigation Bar */
+    .app-header {
+      background-color: var(--header-teal);
+      border-bottom: 2px solid var(--dark-border);
+      padding: 11px 14px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      color: #ffffff;
+      flex-shrink: 0;
+    }
+
+    .home-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1.5px solid rgba(255, 255, 255, 0.45);
+      border-radius: 9px;
+      color: #ffffff;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 6px 12px;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .home-btn:active {
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    .header-title {
+      font-size: 18px;
+      font-weight: 500;
+      letter-spacing: 0.2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Input Area */
+    .input-section {
+      padding: 16px 16px 12px;
+      background-color: #ffffff;
+      flex-shrink: 0;
+    }
+
+    .input-grid {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .pill-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: 146px;
+      flex-shrink: 0;
+    }
+
+    .prefix-pill {
+      height: 40px;
+      border-radius: 8px;
+      border: 1.5px solid #1e3a46;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .prefix-pill.active {
+      background-color: var(--pill-active);
+      color: #ffffff;
+      border-color: var(--dark-border);
+    }
+
+    .prefix-pill:not(.active) {
+      background-color: var(--pill-inactive);
+      color: #ffffff;
+      border-color: #64748b;
+    }
+
+    .digit-box {
+      width: 146px;
+      height: 90px;
+      border: 3.5px solid var(--dark-border);
+      border-radius: 18px;
+      font-size: 36px;
+      font-weight: 700;
+      text-align: center;
+      color: var(--text-main);
+      outline: none;
+      letter-spacing: 2px;
+      background: #ffffff;
+    }
+
+    .digit-box:focus {
+      border-color: var(--header-teal);
+      box-shadow: 0 0 0 3px rgba(17, 98, 126, 0.15);
+    }
+
+    .digit-box::placeholder {
+      color: #cbd5e1;
+      font-weight: 500;
+    }
+
+    .scan-btn {
+      flex: 1;
+      height: 90px;
+      background: transparent;
+      border: none;
+      color: var(--scan-blue);
+      font-size: 19px;
+      font-weight: 600;
+      cursor: pointer;
+      border-radius: 12px;
+    }
+
+    .scan-btn:active {
+      background: #f0f9ff;
+    }
+
+    /* Subtle Sync & Refresh Bar */
+    .sync-strip {
+      margin-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .refresh-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      color: var(--header-teal);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .refresh-btn:active {
+      background: #e2e8f0;
+    }
+
+    .refresh-btn:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    .refresh-btn.spinning svg {
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      100% { transform: rotate(360deg); }
+    }
+
+    /* Bottom Scanned Items Workspace - Fills Remaining Viewport Height */
+    .list-workspace {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--bg-gray);
+      padding: 12px 14px 14px;
+      border-top: 1px solid #e2e8f0;
+    }
+
+    .list-card-wrapper {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 20px;
+      padding: 14px 14px 10px;
+    }
+
+    .list-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #e2e8f0;
+      margin-bottom: 10px;
+      flex-shrink: 0;
+    }
+
+    .list-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--header-teal);
+      letter-spacing: 0.4px;
+    }
+
+    .clear-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background-color: var(--danger-bg);
+      color: var(--danger-text);
+      border: 1px solid #fecaca;
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Scrollable Internal List Fitting Remaining Card Height */
+    .scanned-list {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-right: 2px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .item-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #ffffff;
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+      flex-shrink: 0;
+    }
+
+    .item-left {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      flex: 1;
+    }
+
+    .item-index {
+      font-size: 17px;
+      font-weight: 800;
+      color: #000000;
+      line-height: 1.25;
+    }
+
+    .item-body {
+      flex: 1;
+    }
+
+    .item-top-line {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 4px;
+    }
+
+    .item-wt-no {
+      font-size: 18px;
+      font-weight: 800;
+      color: #000000;
+      letter-spacing: 0.2px;
+    }
+
+    .item-dept {
+      font-size: 13px;
+      font-weight: 800;
+      color: #000000;
+      text-transform: uppercase;
+    }
+
+    .item-age {
+      font-size: 13px;
+      color: #1e293b;
+      font-weight: 500;
+    }
+
+    .item-detail-line {
+      font-size: 13.5px;
+      color: #0f172a;
+      line-height: 1.4;
+      font-weight: 400;
+    }
+
+    .not-found-badge {
+      display: inline-block;
+      margin-top: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #b45309;
+      background: #fef3c7;
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+
+    .remove-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background-color: #fef2f2;
+      border: 1px solid #fecaca;
+      color: var(--danger-text);
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      margin-left: 10px;
+    }
+
+    .empty-state {
+      margin: auto;
+      text-align: center;
+      padding: 20px 16px;
+      color: #94a3b8;
+      font-size: 13px;
+    }
   </style>
 </head>
 <body>
 
-  <h3>WALKIEDATA Connection Test</h3>
-  <button type="button" onclick="runTest()">Run Test Now</button>
-  <div id="status" class="box">Waiting for JavaScript... (If this never changes, open this file in Chrome/Edge, not a file viewer)</div>
-  <div class="wrap" id="output"></div>
+<div class="phone-shell">
+  <!-- Top Teal Header -->
+  <header class="app-header">
+    <a href="../index.html" class="home-btn">‹ Home</a>
+    <div class="header-title">Walkie Talkie Serial Number</div>
+  </header>
 
-  <script>
-    const URL_ENDPOINT = "https://default227dccee4218411f91e74dabddf0f5.f8.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/20/workflows/709a9af9ff1e40dfa1a2d7b7c2e26f73/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=ZoGeB3OVNnmrU41yCRKQOTSZHzWWPYc_9fg3J6zTXI0";
+  <!-- Prefix Pills + 3-Digit Input + Scan -->
+  <section class="input-section">
+    <div class="input-grid">
+      <div class="pill-stack">
+        <button type="button" class="prefix-pill active" data-prefix="BLD701-WTR-" onclick="selectPrefix(this)">BLD701-WTR-</button>
+        <button type="button" class="prefix-pill" data-prefix="SPT-WTR-" onclick="selectPrefix(this)">SPT-WTR-</button>
+      </div>
 
-    function decodeCol(k) {
-      return k.replace(/_x([0-9a-fA-F]{4})_/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+      <input
+        type="tel"
+        id="digitInput"
+        class="digit-box"
+        maxlength="3"
+        inputmode="numeric"
+        pattern="[0-9]*"
+        placeholder="056"
+        autocomplete="off"
+      />
+
+      <button type="button" class="scan-btn" onclick="handleScan()">Scan</button>
+    </div>
+
+    <div class="sync-strip">
+      <span id="syncStatusText">Memory: 0 units</span>
+      <button type="button" class="refresh-btn" id="refreshBtn" onclick="syncWalkieData(true)">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="23 4 23 10 17 10"></polyline>
+          <polyline points="1 20 1 14 7 14"></polyline>
+          <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+        </svg>
+        <span id="refreshBtnLabel">Refresh</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Scanned Items List -->
+  <main class="list-workspace">
+    <div class="list-card-wrapper">
+      <div class="list-header">
+        <div class="list-title" id="scannedCountTitle">SCANNED ITEMS (0)</div>
+        <button type="button" class="clear-btn" onclick="clearAllScanned()">
+          🗑️ Clear All
+        </button>
+      </div>
+
+      <div class="scanned-list" id="scannedList"></div>
+    </div>
+  </main>
+</div>
+
+<script>
+  const POWER_AUTOMATE_URL = "https://default227dccee4218411f91e74dabddf0f5.f8.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/20/workflows/709a9af9ff1e40dfa1a2d7b7c2e26f73/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=ZoGeB3OVNnmrU41yCRKQOTSZHzWWPYc_9fg3J6zTXI0";
+
+  const CACHE_KEY = "spts_walkiedata_cache_final_v1";
+  const CACHE_TIME_KEY = "spts_walkiedata_time_final_v1";
+  const SCANNED_KEY = "spts_scanned_walkies_final_v1";
+
+  let selectedPrefix = "BLD701-WTR-";
+  let walkieMemoryMap = new Map();
+  let scannedItems = [];
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const hasCache = loadFromMemory();
+    loadScannedItems();
+    renderScannedList(true);
+
+    if (!hasCache) {
+      syncWalkieData(false);
     }
 
-    async function runTest() {
-      const st = document.getElementById("status");
-      const out = document.getElementById("output");
-      st.className = "box";
-      st.textContent = "JS Running: Sending request to Power Automate...";
-      out.innerHTML = "";
+    const inputEl = document.getElementById("digitInput");
+    inputEl.addEventListener("input", (e) => {
+      e.target.value = e.target.value.replace(/\D/g, "").slice(0, 3);
+    });
+    inputEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        handleScan();
+      }
+    });
+  });
 
-      try {
-        let res = await fetch(URL_ENDPOINT, { method: "POST" });
-        if (res.status === 405 || res.status === 400) {
-          st.textContent = "POST returned " + res.status + ", trying GET...";
-          res = await fetch(URL_ENDPOINT, { method: "GET" });
-        }
+  function selectPrefix(btn) {
+    document.querySelectorAll(".prefix-pill").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    selectedPrefix = btn.dataset.prefix;
+    document.getElementById("digitInput").focus();
+  }
 
-        const txt = await res.text();
-        if (!res.ok) {
-          throw new Error("HTTP " + res.status + ": " + txt);
-        }
+  function decodeODataKey(key) {
+    return key.replace(/_x([0-9a-fA-F]{4})_/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+  }
 
-        const json = JSON.parse(txt);
-        const rows = Array.isArray(json) ? json : (json.value || json.body || []);
-
-        st.className = "box ok";
-        st.textContent = "SUCCESS: Loaded " + rows.length + " rows from WALKIEDATA.";
-
-        if (rows.length > 0) {
-          const keys = Object.keys(rows[0]).filter(k => !k.startsWith("@odata") && k !== "ItemInternalId");
-          let html = "<table><thead><tr>" + keys.map(k => "<th>" + decodeCol(k) + "</th>").join("") + "</tr></thead><tbody>";
-          rows.forEach(r => {
-            html += "<tr>" + keys.map(k => "<td>" + (r[k] ?? "") + "</td>").join("") + "</tr>";
-          });
-          html += "</tbody></table>";
-          out.innerHTML = html;
-        }
-      } catch (e) {
-        st.className = "box err";
-        st.textContent = "ERROR: " + e.message;
+  function getCol(row, targetName) {
+    if (!row) return "";
+    if (row[targetName] !== undefined) return row[targetName];
+    const cleanTarget = targetName.trim().toLowerCase();
+    for (const key of Object.keys(row)) {
+      if (decodeODataKey(key).trim().toLowerCase() === cleanTarget) {
+        return row[key];
       }
     }
+    return "";
+  }
 
-    // Trigger immediately
-    runTest();
-  </script>
+  function normalizeAssetNo(raw) {
+    return String(raw || "").trim().toUpperCase();
+  }
+
+  function loadFromMemory() {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw) {
+      updateSyncStatus();
+      return false;
+    }
+
+    try {
+      const rows = JSON.parse(raw);
+      if (Array.isArray(rows) && rows.length > 0) {
+        buildMemoryIndex(rows);
+        updateSyncStatus();
+        return true;
+      }
+    } catch (e) {
+      console.warn("Cache parse error", e);
+    }
+
+    updateSyncStatus();
+    return false;
+  }
+
+  function buildMemoryIndex(rows) {
+    walkieMemoryMap.clear();
+    rows.forEach(row => {
+      const assetNo = normalizeAssetNo(getCol(row, "Asset No."));
+      if (assetNo) {
+        walkieMemoryMap.set(assetNo, row);
+      }
+    });
+  }
+
+  function updateSyncStatus() {
+    const timeLabel = localStorage.getItem(CACHE_TIME_KEY);
+    const statusEl = document.getElementById("syncStatusText");
+    statusEl.textContent = timeLabel
+      ? `Cached: ${walkieMemoryMap.size} units (${timeLabel})`
+      : `Memory: ${walkieMemoryMap.size} units`;
+  }
+
+  async function syncWalkieData(isManual = false) {
+    const btn = document.getElementById("refreshBtn");
+    const btnLabel = document.getElementById("refreshBtnLabel");
+    const statusEl = document.getElementById("syncStatusText");
+
+    btn.classList.add("spinning");
+    btn.disabled = true;
+    btnLabel.textContent = "Syncing...";
+    statusEl.textContent = "Syncing WALKIEDATA...";
+
+    try {
+      const liveUrl = `${POWER_AUTOMATE_URL}&_t=${Date.now()}`;
+      let res = await fetch(liveUrl, { method: "POST", cache: "no-store" });
+
+      if (res.status === 405 || res.status === 400) {
+        res = await fetch(liveUrl, { method: "GET", cache: "no-store" });
+      }
+
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+
+      const data = await res.json();
+      const rows = Array.isArray(data) ? data : (data.value || data.body || []);
+
+      localStorage.setItem(CACHE_KEY, JSON.stringify(rows));
+      const nowStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      localStorage.setItem(CACHE_TIME_KEY, nowStr);
+
+      buildMemoryIndex(rows);
+      updateSyncStatus();
+
+      scannedItems = scannedItems.map(item => ({
+        ...item,
+        record: walkieMemoryMap.get(normalizeAssetNo(item.code)) || null
+      }));
+      saveScannedItems();
+      renderScannedList(false);
+
+      btnLabel.textContent = isManual ? "Updated" : "Refresh";
+      if (isManual) {
+        setTimeout(() => { btnLabel.textContent = "Refresh"; }, 1200);
+      }
+    } catch (err) {
+      console.error("Sync failed:", err);
+      statusEl.textContent = `Sync failed (${err.message})`;
+      btnLabel.textContent = "Retry";
+    } finally {
+      btn.classList.remove("spinning");
+      btn.disabled = false;
+    }
+  }
+
+  function handleScan() {
+    const inputEl = document.getElementById("digitInput");
+    const digits = inputEl.value.trim();
+
+    if (!/^\d{3}$/.test(digits)) {
+      alert("Please enter 3 digits (e.g. 056).");
+      inputEl.focus();
+      return;
+    }
+
+    const fullCode = `${selectedPrefix}${digits}`;
+    const matchedRecord = walkieMemoryMap.get(normalizeAssetNo(fullCode)) || null;
+
+    // Remove existing entry if re-scanned and append latest scan at the bottom
+    scannedItems = scannedItems.filter(item => item.code !== fullCode);
+    scannedItems.push({
+      code: fullCode,
+      record: matchedRecord
+    });
+
+    saveScannedItems();
+    renderScannedList(true);
+
+    inputEl.value = "";
+    inputEl.focus();
+  }
+
+  function removeItem(index) {
+    scannedItems.splice(index, 1);
+    saveScannedItems();
+    renderScannedList(false);
+  }
+
+  function clearAllScanned() {
+    if (scannedItems.length === 0) return;
+    scannedItems = [];
+    saveScannedItems();
+    renderScannedList(false);
+  }
+
+  function saveScannedItems() {
+    localStorage.setItem(SCANNED_KEY, JSON.stringify(scannedItems));
+  }
+
+  function loadScannedItems() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(SCANNED_KEY) || "[]");
+      scannedItems = Array.isArray(saved) ? saved : [];
+    } catch {
+      scannedItems = [];
+    }
+  }
+
+  function formatPreviousUsed(val) {
+    if (val === null || val === undefined || String(val).trim() === "") return "";
+    const str = String(val).trim();
+    if (/^\d+(\.\d+)?$/.test(str)) {
+      const days = Math.round(parseFloat(str));
+      if (days <= 0) return "Today";
+      if (days === 1) return "1 day ago";
+      return `${days} days ago`;
+    }
+    return str;
+  }
+
+  function renderScannedList(scrollToBottom = false) {
+    const listEl = document.getElementById("scannedList");
+    const titleEl = document.getElementById("scannedCountTitle");
+    titleEl.textContent = `SCANNED ITEMS (${scannedItems.length})`;
+
+    if (scannedItems.length === 0) {
+      listEl.innerHTML = `<div class="empty-state">Select prefix, enter 3 digits, and tap <b>Scan</b>.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = scannedItems.map((item, idx) => {
+      const r = item.record;
+
+      if (!r) {
+        return `
+          <div class="item-card">
+            <div class="item-left">
+              <div class="item-index">${idx + 1}.</div>
+              <div class="item-body">
+                <div class="item-top-line">
+                  <span class="item-wt-no">${item.code}</span>
+                </div>
+                <span class="not-found-badge">Not found in WALKIEDATA</span>
+              </div>
+            </div>
+            <button type="button" class="remove-btn" onclick="removeItem(${idx})">✕</button>
+          </div>
+        `;
+      }
+
+      const dept = String(getCol(r, "DEPT") || "-").trim();
+      const prevUsed = formatPreviousUsed(getCol(r, "PREVIOUS USED"));
+      const issi = String(getCol(r, "ISSI") || "-").trim();
+      const sn = String(getCol(r, "Radio Serial Number") || "-").trim();
+
+      return `
+        <div class="item-card">
+          <div class="item-left">
+            <div class="item-index">${idx + 1}.</div>
+            <div class="item-body">
+              <div class="item-top-line">
+                <span class="item-wt-no">${item.code}</span>
+                <span class="item-dept">${dept}</span>
+                ${prevUsed ? `<span class="item-age">${prevUsed}</span>` : ""}
+              </div>
+              <div class="item-detail-line">ISSI ${issi}</div>
+              <div class="item-detail-line">S/N : ${sn}</div>
+            </div>
+          </div>
+          <button type="button" class="remove-btn" onclick="removeItem(${idx})">✕</button>
+        </div>
+      `;
+    }).join("");
+
+    if (scrollToBottom) {
+      listEl.scrollTop = listEl.scrollHeight;
+    }
+  }
+</script>
+
 </body>
 </html>
