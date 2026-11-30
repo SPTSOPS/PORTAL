@@ -2,954 +2,207 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Serial & Asset Scanner | SPTS Operation Portal</title>
-  <script src="https://unpkg.com/@zxing/library@0.20.0"></script>
-  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WALKIEDATA Connection Test</title>
   <style>
-    :root {
-      --header-bg: #08506b;
-      --primary: #08506b;
-      --blue-btn: #0078D4;
-      --danger-btn: #dc2626;
-      --bg: #f4f6f9;
-      --card: #ffffff;
-      --text: #1e293b;
-      --muted: #64748b;
-      --border: #cbd5e1;
-    }
     * {
       box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      -webkit-text-size-adjust: none;
-      -moz-text-size-adjust: none;
-      text-size-adjust: none;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
     body {
-      background: var(--bg);
-      color: var(--text);
-      padding-bottom: 24px;
+      margin: 0;
+      padding: 16px;
+      background: #f1f5f9;
+      color: #0f172a;
     }
-
-    .top-bar {
-      background: var(--header-bg);
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 10px;
+    }
+    h2 {
+      margin: 0;
+      font-size: 18px;
+      color: #115e78;
+    }
+    button {
+      background: #115e78;
       color: #fff;
-      padding: 12px 16px;
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      position: sticky;
-      top: 0;
-      z-index: 10;
-    }
-    .back-btn {
-      background: rgba(255, 255, 255, 0.14);
-      color: #fff;
-      border: 1px solid rgba(255, 255, 255, 0.35);
-      border-radius: 8px;
-      padding: 6px 12px;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .top-bar h1 {
-      font-size: 17px;
-      font-weight: 800;
-    }
-
-    .main-wrap {
-      max-width: 412px;
-      margin: 0 auto;
-      padding: 12px 14px;
-    }
-
-    /* Top Mode Selection Pill Box (Strictly Manual Toggle) */
-    .mode-pill-box {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      background: #e2e8f0;
-      padding: 4px;
-      border-radius: 999px;
-      border: 1.5px solid #cbd5e1;
-      margin-bottom: 10px;
-    }
-    .mode-pill {
       border: none;
-      background: transparent;
-      padding: 8px 10px;
-      border-radius: 999px;
-      font-size: 13px;
-      font-weight: 800;
-      color: #475569;
-      cursor: pointer;
-      transition: all 0.2s ease;
-    }
-    .mode-pill.active {
-      background: var(--primary);
-      color: #ffffff;
-      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.15);
-    }
-
-    /* Compact Camera Viewfinder */
-    .camera-box {
-      position: relative;
-      width: 100%;
-      height: 210px;
-      background: #0f172a;
-      border: 2.5px solid var(--header-bg);
-      border-radius: 12px;
-      overflow: hidden;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    video, canvas {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
-
-    /* Steady Rectangular Guide Frame Only */
-    .guide-frame {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      width: 86%;
-      height: 92px;
-      border: 3px solid #22c55e;
+      padding: 10px 16px;
       border-radius: 8px;
-      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.42);
-      pointer-events: none;
-    }
-    .guide-badge {
-      position: absolute;
-      top: -22px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: rgba(0, 0, 0, 0.82);
-      color: #4ade80;
-      font-size: 10px;
-      font-weight: 800;
-      padding: 2px 8px;
-      border-radius: 999px;
-      white-space: nowrap;
-      letter-spacing: 0.3px;
-    }
-
-    /* Lens Switcher & Hardware Zoom */
-    .cam-controls {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-top: 8px;
-      background: #fff;
-      padding: 8px 10px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      align-items: center;
-    }
-    .cam-controls select {
-      width: 100%;
-      padding: 6px 8px;
-      font-size: 12px;
-      font-weight: 600;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      background: #f8fafc;
-      color: var(--text);
-    }
-    .zoom-wrap {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--primary);
-    }
-    .zoom-wrap input[type="range"] {
-      width: 100%;
-      accent-color: var(--primary);
-    }
-
-    /* Status Pill */
-    .status-pill {
-      margin-top: 8px;
-      padding: 9px 12px;
-      background: #e2e8f0;
-      border-radius: 8px;
-      text-align: center;
-      font-size: 13px;
-      font-weight: 600;
-      color: #1e293b;
-      word-break: break-word;
-    }
-    .status-pill.success { background: #dcfce7; color: #166534; }
-    .status-pill.error { background: #fee2e2; color: #b91c1c; }
-
-    /* Action Buttons */
-    .action-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-top: 8px;
-    }
-    .btn {
-      padding: 11px 8px;
-      border: none;
-      border-radius: 9px;
       font-size: 14px;
       font-weight: 700;
-      color: #fff;
       cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
     }
-    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
-    .btn-teal { background: var(--primary); }
-    .btn-blue { background: var(--blue-btn); }
-
-    /* Latest Extracted Output Card */
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px 14px;
-      margin-top: 10px;
+    button:disabled {
+      opacity: 0.6;
     }
-    .field label {
-      display: block;
-      font-size: 11px;
-      font-weight: 800;
-      color: #1e293b;
-      text-transform: uppercase;
-      margin-bottom: 5px;
-    }
-    .field input {
-      width: 100%;
-      padding: 10px 12px;
-      font-size: 16px;
-      font-weight: 800;
-      border: 1.5px solid #94a3b8;
+    .status-box {
+      padding: 12px;
       border-radius: 8px;
-      color: #0f172a;
-      background: #f8fafc;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      margin-bottom: 14px;
+      font-size: 13px;
+      line-height: 1.45;
+      word-break: break-word;
     }
-
-    /* Scan History List Section */
-    .history-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px 14px;
-      margin-top: 10px;
+    .status-box.ok {
+      background: #f0fdf4;
+      border-color: #86efac;
+      color: #166534;
     }
-    .history-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 8px;
-      padding-bottom: 6px;
-      border-bottom: 1px solid #e2e8f0;
+    .status-box.err {
+      background: #fef2f2;
+      border-color: #fca5a5;
+      color: #991b1b;
     }
-    .history-title {
-      font-size: 12px;
-      font-weight: 800;
-      color: var(--primary);
-      text-transform: uppercase;
-      letter-spacing: 0.3px;
-    }
-    .btn-reset-list {
-      background: #fee2e2;
-      color: var(--danger-btn);
-      border: 1px solid #fecaca;
-      border-radius: 6px;
-      padding: 4px 10px;
-      font-size: 11px;
-      font-weight: 800;
-      cursor: pointer;
-    }
-    .btn-reset-list:active {
-      background: #fecaca;
-    }
-    .history-list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      max-height: 300px;
-      overflow-y: auto;
-    }
-    .history-empty {
-      text-align: center;
-      font-size: 12px;
-      color: var(--muted);
-      padding: 12px 0;
-      font-style: italic;
-    }
-    .history-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      padding: 10px 12px;
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
+    .table-wrap {
+      overflow-x: auto;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
       border-radius: 10px;
     }
-    .history-left {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      min-width: 0;
-    }
-    .history-top-line {
-      display: flex;
-      align-items: baseline;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .history-code {
-      font-size: 17px;
-      font-weight: 800;
-      color: #000000;
-      letter-spacing: 0.2px;
-    }
-    .history-time {
+    table {
+      width: 100%;
+      border-collapse: collapse;
       font-size: 12px;
-      color: #1e293b;
-      font-weight: 500;
+      white-space: nowrap;
     }
-    .history-detail-lines {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      margin-top: 2px;
+    th {
+      background: #115e78;
+      color: #ffffff;
+      text-align: left;
+      padding: 9px 10px;
+      position: sticky;
+      top: 0;
     }
-    .history-detail-line {
-      font-size: 13px;
-      font-weight: 500;
-      color: #0f172a;
-      line-height: 1.35;
+    td {
+      padding: 8px 10px;
+      border-bottom: 1px solid #e2e8f0;
     }
-    .history-right {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-shrink: 0;
+    tr:nth-child(even) td {
+      background: #f8fafc;
     }
-    .type-tag {
-      font-size: 10px;
-      font-weight: 800;
-      padding: 4px 9px;
-      border-radius: 999px;
-      text-transform: uppercase;
-    }
-    .tag-walkie {
-      background: #e0f2fe;
-      color: #0369a1;
-    }
-    .tag-battery {
-      background: #fef3c7;
-      color: #b45309;
-    }
-    .btn-remove-row {
-      background: #fee2e2;
-      color: var(--danger-btn);
-      border: 1px solid #fecaca;
-      border-radius: 6px;
-      width: 26px;
-      height: 26px;
-      font-size: 13px;
-      font-weight: 900;
-      line-height: 1;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .btn-remove-row:active {
-      background: #fecaca;
+    pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 11px;
+      overflow-x: auto;
+      margin-top: 14px;
+      max-height: 250px;
     }
   </style>
 </head>
 <body>
 
-<div class="top-bar">
-  <button class="back-btn" onclick="goBack()">← Back</button>
-  <h1 id="headerTitle">Walkie Talkie Scanner</h1>
-</div>
-
-<div class="main-wrap">
-  <!-- Top Mode Selection Pill Box -->
-  <div class="mode-pill-box">
-    <button type="button" class="mode-pill active" id="pillWalkie" onclick="switchMode('walkie')">📻 Walkie Talkie</button>
-    <button type="button" class="mode-pill" id="pillBattery" onclick="switchMode('battery')">🔋 Battery</button>
+  <div class="header">
+    <h2>WALKIEDATA Retrieval Check</h2>
+    <button id="reloadBtn" onclick="fetchWalkieTable()">Reload Data</button>
   </div>
 
-  <!-- Compact Live Camera Viewfinder (Fixed Rectangular Guide Box) -->
-  <div class="camera-box">
-    <video id="video" autoplay playsinline muted></video>
-    <canvas id="canvas" style="display:none;"></canvas>
-    <div class="guide-frame" id="guideFrame">
-      <div class="guide-badge" id="guideBadge">WALKIE TALKIE STICKER</div>
-    </div>
-  </div>
+  <div id="statusBox" class="status-box">Starting connection test...</div>
 
-  <!-- Lens Switcher & Hardware Zoom -->
-  <div class="cam-controls">
-    <select id="cameraSelect" title="Switch Rear / Macro Lens">
-      <option value="">Default Rear Camera</option>
-    </select>
-    <div class="zoom-wrap">
-      <span id="zoomLabel">1.5x</span>
-      <input type="range" id="zoomSlider" min="1" max="4" step="0.1" value="1.5" />
-    </div>
-  </div>
+  <div class="table-wrap" id="tableContainer"></div>
 
-  <div class="status-pill" id="statusPill">Starting camera...</div>
+  <pre id="rawDebug" style="display:none;"></pre>
 
-  <div class="action-row">
-    <button class="btn btn-teal" id="restartBtn" type="button">🔄 Reset View</button>
-    <button class="btn btn-blue" id="snapBtn" type="button">📸 Snap & Read</button>
-  </div>
+  <script>
+    const API_URL = "https://default227dccee4218411f91e74dabddf0f5.f8.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/20/workflows/709a9af9ff1e40dfa1a2d7b7c2e26f73/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=ZoGeB3OVNnmrU41yCRKQOTSZHzWWPYc_9fg3J6zTXI0";
 
-  <!-- Latest Scan Result Card -->
-  <div class="card">
-    <div class="field">
-      <label for="resultInput" id="resultLabel">Latest Walkie Talkie Asset No</label>
-      <input type="text" id="resultInput" placeholder="e.g. SPT-WTR-029 or BLD701-WTR-025" readonly />
-    </div>
-  </div>
-
-  <!-- Accumulated Scans History List with Per-Item Delete -->
-  <div class="history-card">
-    <div class="history-header">
-      <span class="history-title" id="historyCountTitle">Scanned Items (0)</span>
-      <button type="button" class="btn-reset-list" id="clearHistoryBtn">🗑️ Clear All</button>
-    </div>
-    <div class="history-list" id="historyList">
-      <div class="history-empty">No items scanned yet.</div>
-    </div>
-  </div>
-</div>
-
-<script>
-  const headerTitle = document.getElementById('headerTitle');
-  const pillWalkie = document.getElementById('pillWalkie');
-  const pillBattery = document.getElementById('pillBattery');
-  const video = document.getElementById('video');
-  const canvas = document.getElementById('canvas');
-  const guideFrame = document.getElementById('guideFrame');
-  const guideBadge = document.getElementById('guideBadge');
-  const cameraSelect = document.getElementById('cameraSelect');
-  const zoomSlider = document.getElementById('zoomSlider');
-  const zoomLabel = document.getElementById('zoomLabel');
-  const statusPill = document.getElementById('statusPill');
-  const restartBtn = document.getElementById('restartBtn');
-  const snapBtn = document.getElementById('snapBtn');
-  const resultLabel = document.getElementById('resultLabel');
-  const resultInput = document.getElementById('resultInput');
-  const historyCountTitle = document.getElementById('historyCountTitle');
-  const historyList = document.getElementById('historyList');
-  const clearHistoryBtn = document.getElementById('clearHistoryBtn');
-
-  const STORAGE_KEY = 'spts_scanned_items_log';
-  let currentMode = 'walkie';
-  let activeStream = null;
-  let videoTrack = null;
-  let isFrozen = false;
-  let qrLoopTimer = null;
-  let lastLoggedKey = '';
-  let lastLoggedTime = 0;
-
-  function goBack() {
-    window.location.href = '../index.html';
-  }
-
-  function setStatus(text, type = '') {
-    statusPill.textContent = text;
-    statusPill.className = 'status-pill ' + type;
-  }
-
-  // Strictly manual toggle between Walkie Talkie and Battery (Rectangular guide remains constant)
-  function switchMode(mode) {
-    currentMode = mode;
-    resultInput.value = '';
-
-    if (mode === 'walkie') {
-      pillWalkie.classList.add('active');
-      pillBattery.classList.remove('active');
-      headerTitle.textContent = 'Walkie Talkie Scanner';
-      guideBadge.textContent = 'WALKIE TALKIE STICKER';
-      resultLabel.textContent = 'Latest Walkie Talkie Asset No';
-      resultInput.placeholder = 'e.g. SPT-WTR-029 or BLD701-WTR-025';
-      if (!isFrozen) setStatus('Live — Align Walkie Talkie sticker inside box & tap Snap');
-    } else {
-      pillBattery.classList.add('active');
-      pillWalkie.classList.remove('active');
-      headerTitle.textContent = 'Battery Scanner';
-      guideBadge.textContent = 'BATTERY SN BARCODE';
-      resultLabel.textContent = 'Latest Battery Serial No';
-      resultInput.placeholder = 'e.g. SN:500004004A05';
-      if (!isFrozen) setStatus('Live — Align Battery SN barcode or QR sticker');
-    }
-  }
-
-  // Normalize OCR prefix confusions strictly to SPT or BLD701
-  // Handles SLO701 / SLD701 / BLO701 / 8LD701 / BLD7O1 -> BLD701, and 5PT / SP7 -> SPT
-  function normalizeWalkiePrefix(rawPrefix) {
-    const p = rawPrefix.toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (/^(BLD|SLO|SLD|BLO|8LD|BL0|B1D|81D)[7T][0O][1I]$/.test(p)) {
-      return 'BLD701';
-    }
-    if (/^(SPT|5PT|SP7|5P7|SPI)$/.test(p)) {
-      return 'SPT';
-    }
-    return '';
-  }
-
-  // Format QR payload into 3 stacked lines:
-  // ISSI 9210041
-  // S/N : 123TUX0937
-  // Battery S/N : 5000022C46CE
-  function formatWalkieQrLines(qrText) {
-    if (!qrText) return [];
-    const lines = [];
-    const clean = qrText.trim();
-
-    const idMatch = clean.match(/\b(?:ID|ISSI)\s*[:\-]?\s*([A-Z0-9]+)/i);
-    if (idMatch && idMatch[1]) {
-      lines.push(`ISSI ${idMatch[1]}`);
+    // Decode Power Automate OData column names (e.g., Asset No_x002e_ -> Asset No.)
+    function decodeKey(key) {
+      return key.replace(/_x([0-9a-fA-F]{4})_/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
     }
 
-    const snMatch = clean.match(/(?:^|[|\n\r])\s*S\/?N\s*[:\-]?\s*([A-Z0-9]+)/i);
-    if (snMatch && snMatch[1]) {
-      lines.push(`S/N : ${snMatch[1]}`);
+    function escapeHtml(val) {
+      return String(val ?? "")
+        .replace(/&/g, "&")
+        .replace(/</g, "<")
+        .replace(/>/g, ">")
+        .replace(/"/g, """);
     }
 
-    const batMatch = clean.match(/BATTERY\s*S\/?N\s*[:\-]?\s*([A-Z0-9]+)/i);
-    if (batMatch && batMatch[1]) {
-      lines.push(`Battery S/N : ${batMatch[1]}`);
-    }
+    async function fetchWalkieTable() {
+      const statusBox = document.getElementById("statusBox");
+      const tableContainer = document.getElementById("tableContainer");
+      const rawDebug = document.getElementById("rawDebug");
+      const btn = document.getElementById("reloadBtn");
 
-    if (!lines.length) {
-      clean.split(/\s*\|\s*|\r?\n+/).forEach(part => {
-        const trimmed = part.trim();
-        if (trimmed) lines.push(trimmed);
-      });
-    }
+      btn.disabled = true;
+      statusBox.className = "status-box";
+      statusBox.innerHTML = "Connecting to Power Automate flow...";
+      tableContainer.innerHTML = "";
+      rawDebug.style.display = "none";
 
-    return lines;
-  }
-
-  // Extract Walkie Talkie Asset No (strictly SPT-WTR-### or BLD701-WTR-###) + stacked QR lines
-  function parseWalkieTalkieData(ocrText, qrText) {
-    const cleanOcr = (ocrText || '').toUpperCase().replace(/\s*-\s*/g, '-');
-    const cleanQr = (qrText || '').trim();
-    const combined = `${cleanQr.toUpperCase()} \n ${cleanOcr}`;
-
-    // Match 3-char (SPT) or 6-char (BLD701) prefix + -WTR- + exact 3 digits
-    const assetMatch = combined.match(/\b([A-Z0-9]{3,6})-?WTR-?(\d{3})\b/);
-    let assetNo = '';
-    if (assetMatch) {
-      const normalizedPrefix = normalizeWalkiePrefix(assetMatch[1]);
-      if (normalizedPrefix) {
-        assetNo = `${normalizedPrefix}-WTR-${assetMatch[2]}`;
-      }
-    }
-
-    const detailLines = formatWalkieQrLines(cleanQr);
-
-    return {
-      assetNo: assetNo,
-      detailLines: detailLines
-    };
-  }
-
-  // Extract Battery Serial No ("SN:XXXXXXXXXXXX")
-  function parseBatteryData(rawText) {
-    if (!rawText) return '';
-    const clean = rawText.trim().toUpperCase().replace(/\s*-\s*/g, '-');
-
-    const stickerMatch = clean.match(/STICKER\s*SERIAL\s*[:\-]?\s*([A-Z0-9]{8,16})/);
-    if (stickerMatch && stickerMatch[1]) {
-      return `SN:${stickerMatch[1].replace(/BODY.*$/, '')}`;
-    }
-
-    const snMatch = clean.match(/\bSN\s*[:\-]?\s*([A-Z0-9]{8,16})/);
-    if (snMatch && snMatch[1]) {
-      return `SN:${snMatch[1]}`;
-    }
-
-    const first5000 = clean.match(/\b(5000[A-Z0-9]{8,10})\b/);
-    if (first5000 && first5000[1]) {
-      return `SN:${first5000[1]}`;
-    }
-
-    return '';
-  }
-
-  // Add Scanned Item to Persistent History List
-  function recordScan(code, mode, detailLines = []) {
-    if (!code) return;
-    resultInput.value = code;
-
-    const dedupeKey = `${code}|${detailLines.join('|')}`;
-    const now = Date.now();
-    if (dedupeKey === lastLoggedKey && (now - lastLoggedTime) < 3000) {
-      return;
-    }
-    lastLoggedKey = dedupeKey;
-    lastLoggedTime = now;
-
-    const logs = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-    const timeStr = new Date().toLocaleTimeString('en-MY', {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false
-    });
-
-    logs.unshift({
-      id: now + Math.random().toString(36).slice(2, 6),
-      code: code,
-      detailLines: detailLines,
-      mode: mode,
-      time: timeStr
-    });
-
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(logs));
-    renderHistory();
-  }
-
-  // Remove a Single Item by Index
-  function removeHistoryItem(index) {
-    const logs = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-    if (index < 0 || index >= logs.length) return;
-    const removed = logs.splice(index, 1)[0];
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(logs));
-    if (resultInput.value === removed.code) {
-      resultInput.value = logs.length ? logs[0].code : '';
-    }
-    renderHistory();
-    setStatus(`Removed ${removed.code}`, '');
-  }
-
-  function renderHistory() {
-    const logs = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-    historyCountTitle.textContent = `Scanned Items (${logs.length})`;
-
-    if (!logs.length) {
-      historyList.innerHTML = '<div class="history-empty">No items scanned yet.</div>';
-      return;
-    }
-
-    historyList.innerHTML = logs.map((item, index) => {
-      const lines = Array.isArray(item.detailLines)
-        ? item.detailLines
-        : (item.subtitle ? [item.subtitle] : []);
-
-      return `
-        <div class="history-item">
-          <div class="history-left">
-            <div class="history-top-line">
-              <span class="history-code">${item.code}</span>
-              <span class="history-time">${item.time}</span>
-            </div>
-            ${lines.length ? `
-              <div class="history-detail-lines">
-                ${lines.map(line => `<div class="history-detail-line">${line}</div>`).join('')}
-              </div>
-            ` : ''}
-          </div>
-          <div class="history-right">
-            <span class="type-tag ${item.mode === 'walkie' ? 'tag-walkie' : 'tag-battery'}">
-              ${item.mode === 'walkie' ? 'Walkie' : 'Battery'}
-            </span>
-            <button type="button" class="btn-remove-row" title="Remove this item" onclick="removeHistoryItem(${index})">✕</button>
-          </div>
-        </div>
-      `;
-    }).join('');
-  }
-
-  // Clear All Recorded Scans
-  clearHistoryBtn.addEventListener('click', () => {
-    localStorage.removeItem(STORAGE_KEY);
-    resultInput.value = '';
-    lastLoggedKey = '';
-    renderHistory();
-    setStatus('All scan records cleared.', '');
-  });
-
-  // Enhanced QR Decoder with white quiet-zone padding + high-contrast threshold
-  function decodeEnhancedQR(sourceElement, sx, sy, sw, sh) {
-    if (!window.jsQR || sw <= 0 || sh <= 0) return null;
-
-    const pad = 28;
-    const procCanvas = document.createElement('canvas');
-    procCanvas.width = Math.round(sw + pad * 2);
-    procCanvas.height = Math.round(sh + pad * 2);
-    const ctx = procCanvas.getContext('2d', { willReadFrequently: true });
-
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(0, 0, procCanvas.width, procCanvas.height);
-    ctx.drawImage(sourceElement, sx, sy, sw, sh, pad, pad, sw, sh);
-
-    let imgData = ctx.getImageData(0, 0, procCanvas.width, procCanvas.height);
-    let qr = jsQR(imgData.data, imgData.width, imgData.height, { inversionAttempts: 'attemptBoth' });
-    if (qr && qr.data) return qr.data.trim();
-
-    const d = imgData.data;
-    for (let i = 0; i < d.length; i += 4) {
-      const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-      const val = lum < 135 ? 0 : 255;
-      d[i] = d[i + 1] = d[i + 2] = val;
-    }
-    ctx.putImageData(imgData, 0, 0);
-    qr = jsQR(d, imgData.width, imgData.height, { inversionAttempts: 'dontInvert' });
-    return (qr && qr.data) ? qr.data.trim() : null;
-  }
-
-  // Populate Available Rear Lenses
-  async function loadCameraDevices() {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
-    const devices = await navigator.mediaDevices.enumerateDevices();
-    const videoInputs = devices.filter(d => d.kind === 'videoinput');
-    if (videoInputs.length <= 1) return;
-
-    const currentId = cameraSelect.value;
-    cameraSelect.innerHTML = '';
-    videoInputs.forEach((dev, idx) => {
-      const opt = document.createElement('option');
-      opt.value = dev.deviceId;
-      opt.textContent = dev.label || `Camera Lens ${idx + 1}`;
-      cameraSelect.appendChild(opt);
-    });
-
-    if (currentId) {
-      cameraSelect.value = currentId;
-    } else {
-      const backCameras = videoInputs.filter(d => /back|rear|environment/i.test(d.label));
-      if (backCameras.length > 0) cameraSelect.value = backCameras[0].deviceId;
-    }
-  }
-
-  cameraSelect.addEventListener('change', () => {
-    startLiveCamera(cameraSelect.value);
-  });
-
-  // Hardware Zoom Slider + CSS Fallback Zoom
-  zoomSlider.addEventListener('input', async () => {
-    const z = parseFloat(zoomSlider.value);
-    zoomLabel.textContent = z.toFixed(1) + 'x';
-    if (videoTrack) {
-      const caps = videoTrack.getCapabilities ? videoTrack.getCapabilities() : {};
-      if (caps.zoom) {
-        const clamped = Math.min(Math.max(z, caps.zoom.min), caps.zoom.max);
-        await videoTrack.applyConstraints({ advanced: [{ zoom: clamped }] });
-        return;
-      }
-    }
-    video.style.transform = `scale(${z})`;
-  });
-
-  // Start Live Camera
-  async function startLiveCamera(selectedDeviceId = '') {
-    stopStream();
-    isFrozen = false;
-    canvas.style.display = 'none';
-    video.style.display = 'block';
-    guideFrame.style.display = 'block';
-    snapBtn.textContent = '📸 Snap & Read';
-    snapBtn.disabled = false;
-
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setStatus('Live camera blocked (requires HTTPS).', 'error');
-      return;
-    }
-
-    const baseConstraints = selectedDeviceId
-      ? { deviceId: { exact: selectedDeviceId }, width: { ideal: 1280 }, height: { ideal: 720 } }
-      : { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } };
-
-    try {
-      activeStream = await navigator.mediaDevices.getUserMedia({ video: baseConstraints, audio: false });
-      video.srcObject = activeStream;
-      videoTrack = activeStream.getVideoTracks()[0];
-      await video.play();
-
-      await loadCameraDevices();
-      if (videoTrack.getSettings().deviceId) {
-        cameraSelect.value = videoTrack.getSettings().deviceId;
-      }
-
-      const caps = videoTrack.getCapabilities ? videoTrack.getCapabilities() : {};
-      const adv = [];
-      if (caps.focusMode && caps.focusMode.includes('continuous')) {
-        adv.push({ focusMode: 'continuous' });
-      }
-      if (caps.zoom) {
-        zoomSlider.min = caps.zoom.min;
-        zoomSlider.max = Math.min(caps.zoom.max, 5);
-        const initZoom = Math.min(Math.max(1.5, caps.zoom.min), caps.zoom.max);
-        zoomSlider.value = initZoom;
-        zoomLabel.textContent = initZoom.toFixed(1) + 'x';
-        adv.push({ zoom: initZoom });
-      } else {
-        video.style.transform = `scale(${zoomSlider.value})`;
-      }
-      if (adv.length) await videoTrack.applyConstraints({ advanced: adv });
-
-      setStatus(currentMode === 'walkie'
-        ? 'Live — Align Walkie Talkie sticker inside box & tap Snap'
-        : 'Live — Align Battery SN barcode or QR sticker');
-      startLiveQrWatcher();
-    } catch (err) {
-      setStatus('Camera error (' + err.name + '). Try switching lens.', 'error');
-    }
-  }
-
-  function stopStream() {
-    if (qrLoopTimer) clearInterval(qrLoopTimer);
-    if (activeStream) {
-      activeStream.getTracks().forEach(t => t.stop());
-      activeStream = null;
-      videoTrack = null;
-    }
-  }
-
-  // Live QR Watcher (Battery mode instant QR capture; Walkie Talkie pairs OCR + QR on Snap)
-  function startLiveQrWatcher() {
-    if (qrLoopTimer) clearInterval(qrLoopTimer);
-    qrLoopTimer = setInterval(() => {
-      if (isFrozen || !video.videoWidth || !window.jsQR || currentMode !== 'battery') return;
-
-      const side = Math.min(video.videoWidth, video.videoHeight) * 0.85;
-      const sx = (video.videoWidth - side) / 2;
-      const sy = (video.videoHeight - side) / 2;
-
-      const fullQrText = decodeEnhancedQR(video, sx, sy, side, side);
-      if (fullQrText) {
-        const extracted = parseBatteryData(fullQrText);
-        if (extracted) {
-          recordScan(extracted, 'battery');
-          setStatus(`QR Captured: ${fullQrText}`, 'success');
-        }
-      }
-    }, 450);
-  }
-
-  // Snap & Read
-  snapBtn.addEventListener('click', async () => {
-    if (isFrozen) {
-      await startLiveCamera(cameraSelect.value);
-      return;
-    }
-    if (!video.videoWidth) return;
-
-    snapBtn.disabled = true;
-    setStatus('Snapped! Reading label & QR...');
-
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-
-    video.style.display = 'none';
-    guideFrame.style.display = 'none';
-    canvas.style.display = 'block';
-    isFrozen = true;
-
-    await extractFromSnapshot(canvas.toDataURL('image/png'));
-    snapBtn.textContent = '📷 Resume Live Camera';
-    snapBtn.disabled = false;
-  });
-
-  restartBtn.addEventListener('click', () => {
-    resultInput.value = '';
-    startLiveCamera(cameraSelect.value);
-  });
-
-  async function extractFromSnapshot(dataUrl) {
-    const img = new Image();
-    img.src = dataUrl;
-    await img.decode();
-
-    // Step 1: Decode QR (Full image + right-hand square where sticker QR sits)
-    let qrText = decodeEnhancedQR(img, 0, 0, img.width, img.height);
-    if (!qrText) {
-      const qSide = Math.min(img.width * 0.55, img.height * 0.85);
-      const qx = img.width - qSide - (img.width * 0.05);
-      const qy = (img.height - qSide) / 2;
-      qrText = decodeEnhancedQR(img, qx, qy, qSide, qSide);
-    }
-
-    // Fallback QR/Barcode check via ZXing
-    let zxingText = '';
-    try {
-      const reader = new ZXing.BrowserMultiFormatReader();
-      const res = await reader.decodeFromImageElement(img);
-      if (res && res.text) zxingText = res.text.trim();
-    } catch (e) {}
-
-    const decodedCode = qrText || zxingText;
-
-    // BATTERY MODE
-    if (currentMode === 'battery') {
-      if (decodedCode) {
-        const sn = parseBatteryData(decodedCode);
-        if (sn) {
-          recordScan(sn, 'battery');
-          setStatus(`Code Captured: ${decodedCode}`, 'success');
-          return;
-        }
-      }
       try {
-        const { data: { text } } = await Tesseract.recognize(dataUrl, 'eng');
-        const sn = parseBatteryData(text);
-        if (sn) {
-          recordScan(sn, 'battery');
-          setStatus(`Serial Detected: ${sn}`, 'success');
-        } else {
-          setStatus('Serial not detected — align SN barcode or QR sticker and retry.', 'error');
+        // 1. Try POST first
+        let res = await fetch(API_URL, { method: "POST" });
+
+        // 2. If trigger was configured as GET only (405/400), automatically retry with GET
+        if (res.status === 405 || res.status === 400) {
+          statusBox.innerHTML = `POST returned ${res.status}, retrying with GET...`;
+          res = await fetch(API_URL, { method: "GET" });
         }
+
+        const rawText = await res.text();
+
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status} (${res.statusText}) — ${rawText}`);
+        }
+
+        if (!rawText || rawText.trim() === "") {
+          throw new Error("HTTP 200 OK received, but Response Body is completely empty.");
+        }
+
+        let parsed;
+        try {
+          parsed = JSON.parse(rawText);
+        } catch (e) {
+          rawDebug.style.display = "block";
+          rawDebug.textContent = rawText;
+          throw new Error("Response is not valid JSON. See raw output below.");
+        }
+
+        // Extract array whether returned directly [...] or wrapped in { value: [...] } or { body: [...] }
+        const rows = Array.isArray(parsed)
+          ? parsed
+          : (Array.isArray(parsed.value) ? parsed.value : (Array.isArray(parsed.body) ? parsed.body : []));
+
+        if (rows.length === 0) {
+          rawDebug.style.display = "block";
+          rawDebug.textContent = JSON.stringify(parsed, null, 2);
+          throw new Error("Connected successfully, but 0 rows were found in the returned JSON.");
+        }
+
+        statusBox.className = "status-box ok";
+        statusBox.innerHTML = `<b>SUCCESS:</b> Retrieved <b>${rows.length} rows</b> from WALKIEDATA at ${new Date().toLocaleTimeString()}.`;
+
+        // Build dynamic table headers from all columns (excluding internal @odata metadata)
+        const rawKeys = Object.keys(rows[0]).filter(k => !k.startsWith("@odata") && k !== "ItemInternalId");
+
+        const thead = `<thead><tr>${rawKeys.map(k => `<th>${escapeHtml(decodeKey(k))}</th>`).join("")}</tr></thead>`;
+        const tbody = `<tbody>${rows.map(row => {
+          return `<tr>${rawKeys.map(k => `<td>${escapeHtml(String(row[k] ?? "").trim())}</td>`).join("")}</tr>`;
+        }).join("")}</tbody>`;
+
+        tableContainer.innerHTML = `<table>${thead}${tbody}</table>`;
+
       } catch (err) {
-        setStatus('OCR error: ' + err.message, 'error');
+        statusBox.className = "status-box err";
+        statusBox.innerHTML = `<b>FAILED TO LOAD DATA:</b><br>${escapeHtml(err.message)}`;
+      } finally {
+        btn.disabled = false;
       }
-      return;
     }
 
-    // WALKIE TALKIE MODE (Requires SPT-WTR-### or BLD701-WTR-### on top + QR lines below)
-    try {
-      const { data: { text } } = await Tesseract.recognize(dataUrl, 'eng');
-      const parsed = parseWalkieTalkieData(text, decodedCode);
-
-      if (parsed.assetNo) {
-        recordScan(parsed.assetNo, 'walkie', parsed.detailLines);
-        setStatus(
-          parsed.detailLines.length
-            ? `Captured: ${parsed.assetNo} (${parsed.detailLines.join(' | ')})`
-            : `Detected: ${parsed.assetNo}`,
-          'success'
-        );
-      } else {
-        setStatus('Asset No. (SPT-WTR-XXX or BLD701-WTR-XXX) not detected — align sticker clearly and retry.', 'error');
-      }
-    } catch (err) {
-      setStatus('OCR error: ' + err.message, 'error');
-    }
-  }
-
-  // Initialize
-  renderHistory();
-  switchMode('walkie');
-  startLiveCamera();
-</script>
+    // Run automatically when page opens
+    window.addEventListener("DOMContentLoaded", fetchWalkieTable);
+  </script>
 </body>
 </html>
