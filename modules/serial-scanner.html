@@ -282,7 +282,7 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
-      max-height: 280px;
+      max-height: 300px;
       overflow-y: auto;
     }
     .history-empty {
@@ -305,7 +305,7 @@
     .history-left {
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 2px;
       min-width: 0;
     }
     .history-top-line {
@@ -315,21 +315,20 @@
       flex-wrap: wrap;
     }
     .history-code {
-      font-size: 16px;
+      font-size: 17px;
       font-weight: 800;
-      color: #0f172a;
+      color: #000000;
       letter-spacing: 0.2px;
     }
     .history-time {
       font-size: 12px;
-      color: #334155;
+      color: #1e293b;
       font-weight: 500;
     }
     .history-detail-lines {
       display: flex;
       flex-direction: column;
       gap: 2px;
-      padding-left: 14px;
       margin-top: 2px;
     }
     .history-detail-line {
@@ -424,7 +423,7 @@
   <div class="card">
     <div class="field">
       <label for="resultInput" id="resultLabel">Latest Walkie Talkie Asset No</label>
-      <input type="text" id="resultInput" placeholder="e.g. SPT-WTR-029 or BLD-WTR-025" readonly />
+      <input type="text" id="resultInput" placeholder="e.g. SPT-WTR-029 or BLD701-WTR-025" readonly />
     </div>
   </div>
 
@@ -489,7 +488,7 @@
       headerTitle.textContent = 'Walkie Talkie Scanner';
       guideBadge.textContent = 'WALKIE TALKIE STICKER';
       resultLabel.textContent = 'Latest Walkie Talkie Asset No';
-      resultInput.placeholder = 'e.g. SPT-WTR-029 or BLD-WTR-025';
+      resultInput.placeholder = 'e.g. SPT-WTR-029 or BLD701-WTR-025';
       if (!isFrozen) setStatus('Live — Align Walkie Talkie sticker inside box & tap Snap');
     } else {
       pillBattery.classList.add('active');
@@ -502,11 +501,12 @@
     }
   }
 
-  // Normalize OCR prefix confusions strictly to SPT or BLD (e.g., SLO/SLD/BLO/8LD -> BLD, 5PT/SP7 -> SPT)
+  // Normalize OCR prefix confusions strictly to SPT or BLD701
+  // Handles SLO701 / SLD701 / BLO701 / 8LD701 / BLD7O1 -> BLD701, and 5PT / SP7 -> SPT
   function normalizeWalkiePrefix(rawPrefix) {
     const p = rawPrefix.toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (/^(BLD|SLO|SLD|BLO|8LD|BL0|B1D|81D)$/.test(p)) {
-      return 'BLD';
+    if (/^(BLD|SLO|SLD|BLO|8LD|BL0|B1D|81D)[7T][0O][1I]$/.test(p)) {
+      return 'BLD701';
     }
     if (/^(SPT|5PT|SP7|5P7|SPI)$/.test(p)) {
       return 'SPT';
@@ -514,21 +514,20 @@
     return '';
   }
 
-  // Format QR payload into stacked lines:
-  // Line 1: ISSI 9210041
-  // Line 2: S/N : 123TUX0937
-  // Line 3: Battery S/N : 5000022C46CE
+  // Format QR payload into 3 stacked lines:
+  // ISSI 9210041
+  // S/N : 123TUX0937
+  // Battery S/N : 5000022C46CE
   function formatWalkieQrLines(qrText) {
     if (!qrText) return [];
     const lines = [];
     const clean = qrText.trim();
 
-    const idMatch = clean.match(/\bID\s*[:\-]?\s*([A-Z0-9]+)/i);
+    const idMatch = clean.match(/\b(?:ID|ISSI)\s*[:\-]?\s*([A-Z0-9]+)/i);
     if (idMatch && idMatch[1]) {
       lines.push(`ISSI ${idMatch[1]}`);
     }
 
-    // Match radio S/N (not preceded by "Battery")
     const snMatch = clean.match(/(?:^|[|\n\r])\s*S\/?N\s*[:\-]?\s*([A-Z0-9]+)/i);
     if (snMatch && snMatch[1]) {
       lines.push(`S/N : ${snMatch[1]}`);
@@ -539,7 +538,6 @@
       lines.push(`Battery S/N : ${batMatch[1]}`);
     }
 
-    // Fallback if QR has other unstructured text
     if (!lines.length) {
       clean.split(/\s*\|\s*|\r?\n+/).forEach(part => {
         const trimmed = part.trim();
@@ -550,14 +548,14 @@
     return lines;
   }
 
-  // Extract Walkie Talkie Asset No (SPT-WTR-### or BLD-WTR-###) + stacked QR lines
+  // Extract Walkie Talkie Asset No (strictly SPT-WTR-### or BLD701-WTR-###) + stacked QR lines
   function parseWalkieTalkieData(ocrText, qrText) {
     const cleanOcr = (ocrText || '').toUpperCase().replace(/\s*-\s*/g, '-');
     const cleanQr = (qrText || '').trim();
     const combined = `${cleanQr.toUpperCase()} \n ${cleanOcr}`;
 
-    // Match 3-char prefix + -WTR- + exact 3 digits (including loose spacing around WTR)
-    const assetMatch = combined.match(/\b([A-Z0-9]{3})-?WTR-?(\d{3})\b/);
+    // Match 3-char (SPT) or 6-char (BLD701) prefix + -WTR- + exact 3 digits
+    const assetMatch = combined.match(/\b([A-Z0-9]{3,6})-?WTR-?(\d{3})\b/);
     let assetNo = '';
     if (assetMatch) {
       const normalizedPrefix = normalizeWalkiePrefix(assetMatch[1]);
@@ -569,8 +567,8 @@
     const detailLines = formatWalkieQrLines(cleanQr);
 
     return {
-      code: assetNo || (detailLines.length ? detailLines[0] : ''),
-      detailLines: assetNo ? detailLines : detailLines.slice(1)
+      assetNo: assetNo,
+      detailLines: detailLines
     };
   }
 
@@ -661,7 +659,7 @@
         <div class="history-item">
           <div class="history-left">
             <div class="history-top-line">
-              <span class="history-code">${logs.length - index}. ${item.code}</span>
+              <span class="history-code">${item.code}</span>
               <span class="history-time">${item.time}</span>
             </div>
             ${lines.length ? `
@@ -927,21 +925,21 @@
       return;
     }
 
-    // WALKIE TALKIE MODE (Pairs OCR Asset No + Stacked QR Lines)
+    // WALKIE TALKIE MODE (Requires SPT-WTR-### or BLD701-WTR-### on top + QR lines below)
     try {
       const { data: { text } } = await Tesseract.recognize(dataUrl, 'eng');
       const parsed = parseWalkieTalkieData(text, decodedCode);
 
-      if (parsed.code) {
-        recordScan(parsed.code, 'walkie', parsed.detailLines);
+      if (parsed.assetNo) {
+        recordScan(parsed.assetNo, 'walkie', parsed.detailLines);
         setStatus(
           parsed.detailLines.length
-            ? `Captured: ${parsed.code} (${parsed.detailLines.join(' | ')})`
-            : `Detected: ${parsed.code}`,
+            ? `Captured: ${parsed.assetNo} (${parsed.detailLines.join(' | ')})`
+            : `Detected: ${parsed.assetNo}`,
           'success'
         );
       } else {
-        setStatus('Asset No. not detected — keep SPT-WTR-XXX or BLD-WTR-XXX clear in frame and retry.', 'error');
+        setStatus('Asset No. (SPT-WTR-XXX or BLD701-WTR-XXX) not detected — align sticker clearly and retry.', 'error');
       }
     } catch (err) {
       setStatus('OCR error: ' + err.message, 'error');
