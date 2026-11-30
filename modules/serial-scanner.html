@@ -113,7 +113,7 @@
       display: block;
     }
 
-    /* Guide Frame */
+    /* Steady Rectangular Guide Frame Only */
     .guide-frame {
       position: absolute;
       top: 50%;
@@ -125,13 +125,6 @@
       border-radius: 8px;
       box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.42);
       pointer-events: none;
-      transition: width 0.25s ease, height 0.25s ease, border-color 0.25s ease;
-    }
-    .guide-frame.qr-mode {
-      width: 145px;
-      height: 145px;
-      border-color: #00ff88;
-      box-shadow: 0 0 14px rgba(0, 255, 136, 0.6), 0 0 0 9999px rgba(0, 0, 0, 0.48);
     }
     .guide-badge {
       position: absolute;
@@ -303,6 +296,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
       padding: 8px 10px;
       background: #f8fafc;
       border: 1px solid #e2e8f0;
@@ -312,16 +306,24 @@
       display: flex;
       flex-direction: column;
       gap: 2px;
+      min-width: 0;
     }
     .history-code {
       font-size: 14px;
       font-weight: 800;
       color: #0f172a;
+      word-break: break-all;
     }
     .history-meta {
       font-size: 11px;
       color: var(--muted);
       font-weight: 600;
+    }
+    .history-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
     }
     .type-tag {
       font-size: 10px;
@@ -337,6 +339,24 @@
     .tag-battery {
       background: #fef3c7;
       color: #b45309;
+    }
+    .btn-remove-row {
+      background: #fee2e2;
+      color: var(--danger-btn);
+      border: 1px solid #fecaca;
+      border-radius: 6px;
+      width: 24px;
+      height: 24px;
+      font-size: 12px;
+      font-weight: 900;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .btn-remove-row:active {
+      background: #fecaca;
     }
   </style>
 </head>
@@ -354,7 +374,7 @@
     <button type="button" class="mode-pill" id="pillBattery" onclick="switchMode('battery')">🔋 Battery</button>
   </div>
 
-  <!-- Compact Live Camera Viewfinder -->
+  <!-- Compact Live Camera Viewfinder (Fixed Rectangular Guide Box) -->
   <div class="camera-box">
     <video id="video" autoplay playsinline muted></video>
     <canvas id="canvas" style="display:none;"></canvas>
@@ -389,11 +409,11 @@
     </div>
   </div>
 
-  <!-- Accumulated Scans History List -->
+  <!-- Accumulated Scans History List with Per-Item Delete -->
   <div class="history-card">
     <div class="history-header">
       <span class="history-title" id="historyCountTitle">Scanned Items (0)</span>
-      <button type="button" class="btn-reset-list" id="clearHistoryBtn">🗑️ Clear Records</button>
+      <button type="button" class="btn-reset-list" id="clearHistoryBtn">🗑️ Clear All</button>
     </div>
     <div class="history-list" id="historyList">
       <div class="history-empty">No items scanned yet.</div>
@@ -439,52 +459,49 @@
     statusPill.className = 'status-pill ' + type;
   }
 
-  // Strictly manual toggle between Walkie Talkie and Battery
+  // Strictly manual toggle between Walkie Talkie and Battery (Rectangular guide remains constant)
   function switchMode(mode) {
     currentMode = mode;
     resultInput.value = '';
-    setGuideShape('rect');
 
     if (mode === 'walkie') {
       pillWalkie.classList.add('active');
       pillBattery.classList.remove('active');
       headerTitle.textContent = 'Walkie Talkie Scanner';
+      guideBadge.textContent = 'WALKIE TALKIE STICKER';
       resultLabel.textContent = 'Latest Walkie Talkie Asset No';
       resultInput.placeholder = 'e.g. SPT-WTR-029 or BLD701-WTR-025';
-      if (!isFrozen) setStatus('Live — Align Walkie Talkie sticker (Asset No + QR) & Snap');
+      if (!isFrozen) setStatus('Live — Align Walkie Talkie sticker inside box & tap Snap');
     } else {
       pillBattery.classList.add('active');
       pillWalkie.classList.remove('active');
       headerTitle.textContent = 'Battery Scanner';
+      guideBadge.textContent = 'BATTERY SN BARCODE';
       resultLabel.textContent = 'Latest Battery Serial No';
       resultInput.placeholder = 'e.g. SN:500004004A05';
       if (!isFrozen) setStatus('Live — Align Battery SN barcode or QR sticker');
     }
   }
 
-  function setGuideShape(shape) {
-    if (shape === 'qr') {
-      guideFrame.classList.add('qr-mode');
-      guideBadge.textContent = 'QR CODE LOCKED';
-    } else {
-      guideFrame.classList.remove('qr-mode');
-      guideBadge.textContent = currentMode === 'walkie' ? 'WALKIE TALKIE STICKER' : 'BATTERY SN BARCODE';
-    }
-  }
-
-  // Mode-specific parser with strict digits-only check after -WTR- (prevents SPT-WTR-029F)
+  // Strict Mode-Specific Parser
   function parseForCurrentMode(rawText) {
     if (!rawText) return '';
     const clean = rawText.trim().toUpperCase().replace(/\s*-\s*/g, '-');
 
     if (currentMode === 'walkie') {
-      const wtMatch = clean.match(/\b([A-Z0-9]{2,10}-WTR-\d{2,4})/);
+      // Require exact 3 digits after -WTR- (e.g., SPT-WTR-029, BLD701-WTR-025) so truncated "20" is rejected
+      const wtMatch = clean.match(/\b((?:SPT|BLD\d+|[A-Z0-9]{2,8})-WTR-\d{3})\b/);
       if (wtMatch && wtMatch[1]) {
         return wtMatch[1];
       }
-      const wtLoose = clean.match(/\b((?:SPT|BLD\d+)-?WTR-?\d{2,4})/);
-      return wtLoose ? wtLoose[1] : '';
+      // Fallback if hyphen after WTR was missed by OCR (e.g., SPT-WTR029 -> SPT-WTR-029)
+      const wtNoHyphen = clean.match(/\b((?:SPT|BLD\d+)-WTR)(\d{3})\b/);
+      if (wtNoHyphen) {
+        return `${wtNoHyphen[1]}-${wtNoHyphen[2]}`;
+      }
+      return '';
     } else {
+      // Battery Mode -> Uniform "SN:XXXXXXXXXXXX"
       const stickerMatch = clean.match(/STICKER\s*SERIAL\s*[:\-]?\s*([A-Z0-9]{8,16})/);
       if (stickerMatch && stickerMatch[1]) {
         const code = stickerMatch[1].replace(/BODY.*$/, '');
@@ -510,7 +527,6 @@
     if (!code) return;
     resultInput.value = code;
 
-    // Prevent duplicate spam if live QR watcher reads the exact same code within 3 seconds
     const now = Date.now();
     if (code === lastLoggedCode && (now - lastLoggedTime) < 3000) {
       return;
@@ -527,6 +543,7 @@
     });
 
     logs.unshift({
+      id: now + Math.random().toString(36).slice(2, 6),
       code: code,
       mode: mode,
       time: timeStr
@@ -534,6 +551,19 @@
 
     localStorage.setItem(STORAGE_KEY, JSON.stringify(logs));
     renderHistory();
+  }
+
+  // Remove a Single Item by Index
+  function removeHistoryItem(index) {
+    const logs = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    if (index < 0 || index >= logs.length) return;
+    const removed = logs.splice(index, 1)[0];
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(logs));
+    if (resultInput.value === removed.code) {
+      resultInput.value = logs.length ? logs[0].code : '';
+    }
+    renderHistory();
+    setStatus(`Removed ${removed.code}`, '');
   }
 
   function renderHistory() {
@@ -551,9 +581,12 @@
           <span class="history-code">${logs.length - index}. ${item.code}</span>
           <span class="history-meta">${item.time}</span>
         </div>
-        <span class="type-tag ${item.mode === 'walkie' ? 'tag-walkie' : 'tag-battery'}">
-          ${item.mode === 'walkie' ? 'Walkie Talkie' : 'Battery'}
-        </span>
+        <div class="history-right">
+          <span class="type-tag ${item.mode === 'walkie' ? 'tag-walkie' : 'tag-battery'}">
+            ${item.mode === 'walkie' ? 'Walkie' : 'Battery'}
+          </span>
+          <button type="button" class="btn-remove-row" title="Remove this item" onclick="removeHistoryItem(${index})">✕</button>
+        </div>
       </div>
     `).join('');
   }
@@ -564,7 +597,7 @@
     resultInput.value = '';
     lastLoggedCode = '';
     renderHistory();
-    setStatus('Scan records cleared.', '');
+    setStatus('All scan records cleared.', '');
   });
 
   // Enhanced QR Decoder with white quiet-zone padding + high-contrast threshold
@@ -643,7 +676,6 @@
   async function startLiveCamera(selectedDeviceId = '') {
     stopStream();
     isFrozen = false;
-    setGuideShape('rect');
     canvas.style.display = 'none';
     video.style.display = 'block';
     guideFrame.style.display = 'block';
@@ -688,7 +720,7 @@
       if (adv.length) await videoTrack.applyConstraints({ advanced: adv });
 
       setStatus(currentMode === 'walkie'
-        ? 'Live — Align Walkie Talkie sticker (Asset No + QR) & Snap'
+        ? 'Live — Align Walkie Talkie sticker inside box & tap Snap'
         : 'Live — Align Battery SN barcode or QR sticker');
       startLiveQrWatcher();
     } catch (err) {
@@ -705,7 +737,7 @@
     }
   }
 
-  // Live QR Watcher
+  // Live QR Watcher (Guide remains strictly rectangular)
   function startLiveQrWatcher() {
     if (qrLoopTimer) clearInterval(qrLoopTimer);
     qrLoopTimer = setInterval(() => {
@@ -717,14 +749,11 @@
 
       const fullQrText = decodeEnhancedQR(video, sx, sy, side, side);
       if (fullQrText) {
-        setGuideShape('qr');
         const extracted = parseForCurrentMode(fullQrText);
         if (extracted) {
           recordScan(extracted, currentMode);
           setStatus(`QR Captured: ${fullQrText}`, 'success');
         }
-      } else {
-        setGuideShape('rect');
       }
     }, 450);
   }
