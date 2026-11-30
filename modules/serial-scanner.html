@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Battery Scanner | SPTS Operation Portal</title>
+  <title>Serial & Asset Scanner | SPTS Operation Portal</title>
   <script src="https://unpkg.com/@zxing/library@0.20.0"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
@@ -62,6 +62,33 @@
       max-width: 412px;
       margin: 0 auto;
       padding: 12px 14px;
+    }
+
+    /* Top Mode Selection Pill Box */
+    .mode-pill-box {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: #e2e8f0;
+      padding: 4px;
+      border-radius: 999px;
+      border: 1.5px solid #cbd5e1;
+      margin-bottom: 10px;
+    }
+    .mode-pill {
+      border: none;
+      background: transparent;
+      padding: 8px 10px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      color: #475569;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .mode-pill.active {
+      background: var(--primary);
+      color: #ffffff;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.15);
     }
 
     /* Compact Camera Viewfinder */
@@ -200,7 +227,7 @@
       margin-top: 10px;
     }
 
-    /* Serial Output Card */
+    /* Output Card */
     .card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -232,16 +259,22 @@
 
 <div class="top-bar">
   <button class="back-btn" onclick="goBack()">← Back</button>
-  <h1>Battery Scanner</h1>
+  <h1 id="headerTitle">Walkie Talkie Scanner</h1>
 </div>
 
 <div class="main-wrap">
+  <!-- Top Mode Selection Pill Box -->
+  <div class="mode-pill-box">
+    <button type="button" class="mode-pill active" id="pillWalkie" onclick="switchMode('walkie')">📻 Walkie Talkie</button>
+    <button type="button" class="mode-pill" id="pillBattery" onclick="switchMode('battery')">🔋 Battery</button>
+  </div>
+
   <!-- Compact Live Camera Viewfinder -->
   <div class="camera-box">
     <video id="video" autoplay playsinline muted></video>
     <canvas id="canvas" style="display:none;"></canvas>
-    <div class="guide-frame" id="guideFrame">
-      <div class="guide-badge" id="guideBadge">SERIAL BARCODE MODE</div>
+    <div class="guide-frame qr-mode" id="guideFrame">
+      <div class="guide-badge" id="guideBadge">WALKIE TALKIE QR / ASSET</div>
     </div>
   </div>
 
@@ -263,17 +296,20 @@
     <button class="btn btn-blue" id="snapBtn" type="button">📸 Snap & Read</button>
   </div>
 
-  <!-- Serial Number Output & Copy Card -->
+  <!-- Extracted Result & Copy Card -->
   <div class="card">
     <div class="field">
-      <label for="serialInput">Battery Serial No</label>
-      <input type="text" id="serialInput" placeholder="e.g. SN:500004004A05" />
+      <label for="resultInput" id="resultLabel">Walkie Talkie Asset No</label>
+      <input type="text" id="resultInput" placeholder="e.g. SPT-WTR-039 or BLD701-WTR-025" />
     </div>
-    <button class="btn btn-copy" id="copyBtn" type="button">📋 Copy Serial Number</button>
+    <button class="btn btn-copy" id="copyBtn" type="button">📋 Copy Asset Number</button>
   </div>
 </div>
 
 <script>
+  const headerTitle = document.getElementById('headerTitle');
+  const pillWalkie = document.getElementById('pillWalkie');
+  const pillBattery = document.getElementById('pillBattery');
   const video = document.getElementById('video');
   const canvas = document.getElementById('canvas');
   const guideFrame = document.getElementById('guideFrame');
@@ -284,9 +320,11 @@
   const statusPill = document.getElementById('statusPill');
   const restartBtn = document.getElementById('restartBtn');
   const snapBtn = document.getElementById('snapBtn');
-  const serialInput = document.getElementById('serialInput');
+  const resultLabel = document.getElementById('resultLabel');
+  const resultInput = document.getElementById('resultInput');
   const copyBtn = document.getElementById('copyBtn');
 
+  let currentMode = 'walkie'; // Default first function: 'walkie' | 'battery'
   let activeStream = null;
   let videoTrack = null;
   let isFrozen = false;
@@ -303,41 +341,75 @@
     statusPill.className = 'status-pill ' + type;
   }
 
-  // Extract ONLY the first serial number and format uniformly as "SN:XXXXXXXXXXXX"
-  function extractFirstSerial(rawText) {
-    if (!rawText) return '';
-    const clean = rawText.trim().toUpperCase();
-    let serialCode = '';
+  // Switch between Walkie Talkie (1st function) and Battery (2nd function)
+  function switchMode(mode, clearField = true) {
+    currentMode = mode;
+    if (clearField) resultInput.value = '';
 
-    // 1. Match "STICKER SERIAL : 500001CC96831" before "BODY SERIAL"
+    if (mode === 'walkie') {
+      pillWalkie.classList.add('active');
+      pillBattery.classList.remove('active');
+      headerTitle.textContent = 'Walkie Talkie Scanner';
+      resultLabel.textContent = 'Walkie Talkie Asset No';
+      resultInput.placeholder = 'e.g. SPT-WTR-039 or BLD701-WTR-025';
+      copyBtn.textContent = '📋 Copy Asset Number';
+      setGuideShape('qr');
+      if (!isFrozen) setStatus('Live — Aim at Walkie Talkie QR or Asset No.');
+    } else {
+      pillBattery.classList.add('active');
+      pillWalkie.classList.remove('active');
+      headerTitle.textContent = 'Battery Scanner';
+      resultLabel.textContent = 'Battery Serial No';
+      resultInput.placeholder = 'e.g. SN:500004004A05';
+      copyBtn.textContent = '📋 Copy Serial Number';
+      setGuideShape('barcode');
+      if (!isFrozen) setStatus('Live — Align SN barcode inside box or aim at QR code');
+    }
+  }
+
+  // Switch Border Dynamically: Wide Rectangle (Barcode) <-> Square (QR)
+  function setGuideShape(shape) {
+    if (shape === 'qr') {
+      guideFrame.classList.add('qr-mode');
+      guideBadge.textContent = currentMode === 'walkie' ? 'WALKIE TALKIE QR / ASSET' : 'QR CODE DETECTED';
+    } else {
+      guideFrame.classList.remove('qr-mode');
+      guideBadge.textContent = 'SERIAL BARCODE MODE';
+    }
+  }
+
+  // Smart Extractor: Distinguishes Walkie Talkie Asset No vs Battery SN
+  function parseScannedValue(rawText) {
+    if (!rawText) return { type: null, value: '' };
+    const clean = rawText.trim().toUpperCase();
+
+    // A. Check Walkie Talkie Asset No pattern (e.g., SPT-WTR-039, SPT-WTR-029, BLD701-WTR-025)
+    const wtMatch = clean.match(/\b([A-Z0-9]{2,10}-WTR-\d{2,4})\b/);
+    if (wtMatch && wtMatch[1]) {
+      return { type: 'walkie', value: wtMatch[1] };
+    }
+
+    // B. Check Battery Serial patterns
+    // 1. Sticker QR: "STICKER SERIAL : 500001CC96831BODY SERIAL : ..."
     const stickerMatch = clean.match(/STICKER\s*SERIAL\s*[:\-]?\s*([A-Z0-9]{8,16})/);
     if (stickerMatch && stickerMatch[1]) {
-      serialCode = stickerMatch[1].replace(/BODY.*$/, '');
+      const code = stickerMatch[1].replace(/BODY.*$/, '');
+      return { type: 'battery', value: `SN:${code}` };
     }
 
-    // 2. Match "SN:500004004A05" or "SN 500004004A05"
-    if (!serialCode) {
-      const snMatch = clean.match(/\bSN\s*[:\-]?\s*([A-Z0-9]{8,16})/);
-      if (snMatch && snMatch[1]) {
-        serialCode = snMatch[1];
-      }
+    // 2. Printed/Barcode "SN:500004004A05"
+    const snMatch = clean.match(/\bSN\s*[:\-]?\s*([A-Z0-9]{8,16})/);
+    if (snMatch && snMatch[1]) {
+      return { type: 'battery', value: `SN:${snMatch[1]}` };
     }
 
-    // 3. Fallback: grab the first Motorola serial starting with 5000 (12-13 chars)
-    if (!serialCode) {
-      const first5000 = clean.match(/5000[A-Z0-9]{8,10}/);
-      if (first5000) {
-        serialCode = first5000[0];
-      }
+    // 3. Standalone Motorola 5000... serial
+    const first5000 = clean.match(/\b(5000[A-Z0-9]{8,10})\b/);
+    if (first5000 && first5000[1]) {
+      return { type: 'battery', value: `SN:${first5000[1]}` };
     }
 
-    // 4. Generic single token fallback
-    if (!serialCode) {
-      const genericToken = clean.match(/[A-Z0-9]{8,16}/);
-      serialCode = genericToken ? genericToken[0] : clean.replace(/^SN[:\s]*/i, '');
-    }
-
-    return serialCode ? `SN:${serialCode}` : '';
+    return { type: null, value: '' };
   }
 
   // 1. Populate Available Rear Lenses
@@ -387,7 +459,7 @@
   async function startLiveCamera(selectedDeviceId = '') {
     stopStream();
     isFrozen = false;
-    setGuideMode('barcode');
+    setGuideShape(currentMode === 'walkie' ? 'qr' : 'barcode');
     canvas.style.display = 'none';
     video.style.display = 'block';
     guideFrame.style.display = 'block';
@@ -431,7 +503,9 @@
       }
       if (adv.length) await videoTrack.applyConstraints({ advanced: adv });
 
-      setStatus('Live — Align SN barcode inside box or aim at QR code');
+      setStatus(currentMode === 'walkie'
+        ? 'Live — Aim at Walkie Talkie QR or Asset No.'
+        : 'Live — Align SN barcode inside box or aim at QR code');
       startLiveQrWatcher();
     } catch (err) {
       setStatus('Camera error (' + err.name + '). Try switching lens.', 'error');
@@ -447,44 +521,38 @@
     }
   }
 
-  // 4. Switch Border Dynamically: Wide Rectangle (Barcode) <-> Square (QR)
-  function setGuideMode(mode) {
-    if (mode === 'qr') {
-      guideFrame.classList.add('qr-mode');
-      guideBadge.textContent = 'QR CODE DETECTED';
-    } else {
-      guideFrame.classList.remove('qr-mode');
-      guideBadge.textContent = 'SERIAL BARCODE MODE';
-    }
-  }
-
-  // 5. Continuous Lightweight QR Watcher
+  // 4. Continuous Lightweight QR Watcher (Auto-switches mode if opposite item is scanned)
   function startLiveQrWatcher() {
     if (qrLoopTimer) clearInterval(qrLoopTimer);
     qrLoopTimer = setInterval(() => {
       if (isFrozen || !video.videoWidth || !window.jsQR) return;
 
-      const scale = 0.5;
+      const scale = 0.6;
       offscreenCanvas.width = video.videoWidth * scale;
       offscreenCanvas.height = video.videoHeight * scale;
       offscreenCtx.drawImage(video, 0, 0, offscreenCanvas.width, offscreenCanvas.height);
 
       const imgData = offscreenCtx.getImageData(0, 0, offscreenCanvas.width, offscreenCanvas.height);
-      const qr = jsQR(imgData.data, imgData.width, imgData.height, { inversionAttempts: 'dontInvert' });
+      const qr = jsQR(imgData.data, imgData.width, imgData.height, { inversionAttempts: 'attemptBoth' });
 
       if (qr && qr.data) {
-        setGuideMode('qr');
+        setGuideShape('qr');
         const fullQrText = qr.data.trim();
-        const firstSerial = extractFirstSerial(fullQrText);
-        serialInput.value = firstSerial;
+        const parsed = parseScannedValue(fullQrText);
+
+        if (parsed.type && parsed.type !== currentMode) {
+          switchMode(parsed.type, false);
+        }
+
+        resultInput.value = parsed.value || fullQrText;
         setStatus(`QR Captured: ${fullQrText}`, 'success');
-      } else {
-        setGuideMode('barcode');
+      } else if (currentMode === 'battery') {
+        setGuideShape('barcode');
       }
-    }, 450);
+    }, 400);
   }
 
-  // 6. Snap & Read First Serial Number Only
+  // 5. Snap & Read (QR -> 1D Barcode -> Strict OCR)
   snapBtn.addEventListener('click', async () => {
     if (isFrozen) {
       await startLiveCamera(cameraSelect.value);
@@ -493,7 +561,7 @@
     if (!video.videoWidth) return;
 
     snapBtn.disabled = true;
-    setStatus('Snapped! Reading serial number...');
+    setStatus('Snapped! Reading code...');
 
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
@@ -504,82 +572,82 @@
     canvas.style.display = 'block';
     isFrozen = true;
 
-    await extractSerialOnly(canvas.toDataURL('image/png'));
+    await extractFromSnapshot(canvas.toDataURL('image/png'));
     snapBtn.textContent = '📷 Resume Live Camera';
     snapBtn.disabled = false;
   });
 
   restartBtn.addEventListener('click', () => {
-    serialInput.value = '';
+    resultInput.value = '';
     startLiveCamera(cameraSelect.value);
   });
 
-  // 7. Decode Snapshot -> First Serial Number with "SN:" in Input, Full Details in Green Banner
-  async function extractSerialOnly(dataUrl) {
+  async function extractFromSnapshot(dataUrl) {
     const img = new Image();
     img.src = dataUrl;
     await img.decode();
 
-    // Check QR first
+    // Pass 1: High-res QR check via jsQR
     const tempCanvas = document.createElement('canvas');
     tempCanvas.width = img.width;
     tempCanvas.height = img.height;
     const tCtx = tempCanvas.getContext('2d');
     tCtx.drawImage(img, 0, 0);
     const idata = tCtx.getImageData(0, 0, tempCanvas.width, tempCanvas.height);
-    const qr = window.jsQR ? jsQR(idata.data, idata.width, idata.height) : null;
+    const qr = window.jsQR ? jsQR(idata.data, idata.width, idata.height, { inversionAttempts: 'attemptBoth' }) : null;
+
     if (qr && qr.data) {
       const fullQrText = qr.data.trim();
-      const firstSerial = extractFirstSerial(fullQrText);
-      serialInput.value = firstSerial;
+      const parsed = parseScannedValue(fullQrText);
+      if (parsed.type && parsed.type !== currentMode) switchMode(parsed.type, false);
+      resultInput.value = parsed.value || fullQrText;
       setStatus(`QR Captured: ${fullQrText}`, 'success');
       return;
     }
 
-    // Try 1D Barcode via ZXing
-    let rawDetected = '';
-    let firstSerial = '';
+    // Pass 2: ZXing Multi-Format (QR + Code128/Code39)
     try {
       const reader = new ZXing.BrowserMultiFormatReader();
       const res = await reader.decodeFromImageElement(img);
       if (res && res.text) {
-        rawDetected = res.text.trim();
-        firstSerial = extractFirstSerial(rawDetected);
+        const rawText = res.text.trim();
+        const parsed = parseScannedValue(rawText);
+        if (parsed.type && parsed.type !== currentMode) switchMode(parsed.type, false);
+        resultInput.value = parsed.value || rawText;
+        setStatus(`Code Detected: ${rawText}`, 'success');
+        return;
       }
     } catch (e) {}
 
-    // Fallback to Tesseract OCR for printed SN line
-    if (!firstSerial) {
-      try {
-        const { data: { text } } = await Tesseract.recognize(dataUrl, 'eng');
-        rawDetected = text.trim();
-        firstSerial = extractFirstSerial(rawDetected);
-      } catch (err) {
-        setStatus('OCR error: ' + err.message, 'error');
-        return;
-      }
-    }
+    // Pass 3: OCR Fallback (Reads printed SPT-WTR-029 or SN:5000... directly)
+    try {
+      const { data: { text } } = await Tesseract.recognize(dataUrl, 'eng');
+      const parsed = parseScannedValue(text);
 
-    if (firstSerial) {
-      serialInput.value = firstSerial;
-      setStatus(`Serial Detected: ${firstSerial}`, 'success');
-    } else {
-      setStatus('Serial not detected — align SN barcode or QR code and retry.', 'error');
+      if (parsed.value) {
+        if (parsed.type && parsed.type !== currentMode) switchMode(parsed.type, false);
+        resultInput.value = parsed.value;
+        setStatus(`${parsed.type === 'walkie' ? 'Asset' : 'Serial'} Detected: ${parsed.value}`, 'success');
+      } else {
+        setStatus('Could not read valid Asset No. or Serial — adjust angle/lighting and retry.', 'error');
+      }
+    } catch (err) {
+      setStatus('OCR error: ' + err.message, 'error');
     }
   }
 
-  // 8. Copy Serial Number to Clipboard
+  // 6. Copy Result to Clipboard
   copyBtn.addEventListener('click', async () => {
-    const val = serialInput.value.trim();
+    const val = resultInput.value.trim();
     if (!val) {
-      setStatus('No serial number to copy yet.', 'error');
+      setStatus('Nothing to copy yet.', 'error');
       return;
     }
 
     try {
       await navigator.clipboard.writeText(val);
     } catch (e) {
-      serialInput.select();
+      resultInput.select();
       document.execCommand('copy');
     }
 
@@ -591,6 +659,8 @@
     }, 2000);
   });
 
+  // Initialize on Walkie Talkie tab
+  switchMode('walkie');
   startLiveCamera();
 </script>
 </body>
