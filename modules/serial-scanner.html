@@ -281,8 +281,8 @@
     .history-list {
       display: flex;
       flex-direction: column;
-      gap: 6px;
-      max-height: 260px;
+      gap: 8px;
+      max-height: 280px;
       overflow-y: auto;
     }
     .history-empty {
@@ -297,33 +297,46 @@
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      padding: 8px 10px;
+      padding: 10px 12px;
       background: #f8fafc;
       border: 1px solid #e2e8f0;
-      border-radius: 8px;
+      border-radius: 10px;
     }
     .history-left {
       display: flex;
       flex-direction: column;
-      gap: 2px;
+      gap: 3px;
       min-width: 0;
     }
+    .history-top-line {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
     .history-code {
-      font-size: 14px;
+      font-size: 16px;
       font-weight: 800;
       color: #0f172a;
-      word-break: break-all;
+      letter-spacing: 0.2px;
     }
-    .history-sub {
-      font-size: 11px;
-      font-weight: 700;
-      color: #08506b;
-      word-break: break-all;
+    .history-time {
+      font-size: 12px;
+      color: #334155;
+      font-weight: 500;
     }
-    .history-meta {
-      font-size: 10px;
-      color: var(--muted);
-      font-weight: 600;
+    .history-detail-lines {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding-left: 14px;
+      margin-top: 2px;
+    }
+    .history-detail-line {
+      font-size: 13px;
+      font-weight: 500;
+      color: #0f172a;
+      line-height: 1.35;
     }
     .history-right {
       display: flex;
@@ -334,7 +347,7 @@
     .type-tag {
       font-size: 10px;
       font-weight: 800;
-      padding: 3px 8px;
+      padding: 4px 9px;
       border-radius: 999px;
       text-transform: uppercase;
     }
@@ -351,9 +364,9 @@
       color: var(--danger-btn);
       border: 1px solid #fecaca;
       border-radius: 6px;
-      width: 24px;
-      height: 24px;
-      font-size: 12px;
+      width: 26px;
+      height: 26px;
+      font-size: 13px;
       font-weight: 900;
       line-height: 1;
       cursor: pointer;
@@ -453,7 +466,7 @@
   let videoTrack = null;
   let isFrozen = false;
   let qrLoopTimer = null;
-  let lastLoggedCode = '';
+  let lastLoggedKey = '';
   let lastLoggedTime = 0;
 
   function goBack() {
@@ -501,14 +514,50 @@
     return '';
   }
 
-  // Extract Walkie Talkie Asset No (SPT-WTR-### or BLD-WTR-###) + QR ID & S/N
+  // Format QR payload into stacked lines:
+  // Line 1: ISSI 9210041
+  // Line 2: S/N : 123TUX0937
+  // Line 3: Battery S/N : 5000022C46CE
+  function formatWalkieQrLines(qrText) {
+    if (!qrText) return [];
+    const lines = [];
+    const clean = qrText.trim();
+
+    const idMatch = clean.match(/\bID\s*[:\-]?\s*([A-Z0-9]+)/i);
+    if (idMatch && idMatch[1]) {
+      lines.push(`ISSI ${idMatch[1]}`);
+    }
+
+    // Match radio S/N (not preceded by "Battery")
+    const snMatch = clean.match(/(?:^|[|\n\r])\s*S\/?N\s*[:\-]?\s*([A-Z0-9]+)/i);
+    if (snMatch && snMatch[1]) {
+      lines.push(`S/N : ${snMatch[1]}`);
+    }
+
+    const batMatch = clean.match(/BATTERY\s*S\/?N\s*[:\-]?\s*([A-Z0-9]+)/i);
+    if (batMatch && batMatch[1]) {
+      lines.push(`Battery S/N : ${batMatch[1]}`);
+    }
+
+    // Fallback if QR has other unstructured text
+    if (!lines.length) {
+      clean.split(/\s*\|\s*|\r?\n+/).forEach(part => {
+        const trimmed = part.trim();
+        if (trimmed) lines.push(trimmed);
+      });
+    }
+
+    return lines;
+  }
+
+  // Extract Walkie Talkie Asset No (SPT-WTR-### or BLD-WTR-###) + stacked QR lines
   function parseWalkieTalkieData(ocrText, qrText) {
     const cleanOcr = (ocrText || '').toUpperCase().replace(/\s*-\s*/g, '-');
     const cleanQr = (qrText || '').trim();
     const combined = `${cleanQr.toUpperCase()} \n ${cleanOcr}`;
 
-    // Match 3-char prefix + -WTR- + exact 3 digits
-    const assetMatch = combined.match(/\b([A-Z0-9]{3})-WTR-?(\d{3})\b/);
+    // Match 3-char prefix + -WTR- + exact 3 digits (including loose spacing around WTR)
+    const assetMatch = combined.match(/\b([A-Z0-9]{3})-?WTR-?(\d{3})\b/);
     let assetNo = '';
     if (assetMatch) {
       const normalizedPrefix = normalizeWalkiePrefix(assetMatch[1]);
@@ -517,14 +566,11 @@
       }
     }
 
-    // Format QR hardware details cleanly (e.g. "ID:1020166 | S/N 123TUM0253")
-    const qrDetail = cleanQr && cleanQr.toUpperCase() !== assetNo
-      ? cleanQr.replace(/\r?\n+/g, ' | ').replace(/\s{2,}/g, ' ')
-      : '';
+    const detailLines = formatWalkieQrLines(cleanQr);
 
     return {
-      code: assetNo || qrDetail,
-      subtitle: assetNo && qrDetail ? qrDetail : ''
+      code: assetNo || (detailLines.length ? detailLines[0] : ''),
+      detailLines: assetNo ? detailLines : detailLines.slice(1)
     };
   }
 
@@ -552,15 +598,16 @@
   }
 
   // Add Scanned Item to Persistent History List
-  function recordScan(code, mode, subtitle = '') {
+  function recordScan(code, mode, detailLines = []) {
     if (!code) return;
     resultInput.value = code;
 
+    const dedupeKey = `${code}|${detailLines.join('|')}`;
     const now = Date.now();
-    if (code === lastLoggedCode && (now - lastLoggedTime) < 3000) {
+    if (dedupeKey === lastLoggedKey && (now - lastLoggedTime) < 3000) {
       return;
     }
-    lastLoggedCode = code;
+    lastLoggedKey = dedupeKey;
     lastLoggedTime = now;
 
     const logs = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
@@ -574,7 +621,7 @@
     logs.unshift({
       id: now + Math.random().toString(36).slice(2, 6),
       code: code,
-      subtitle: subtitle,
+      detailLines: detailLines,
       mode: mode,
       time: timeStr
     });
@@ -605,28 +652,40 @@
       return;
     }
 
-    historyList.innerHTML = logs.map((item, index) => `
-      <div class="history-item">
-        <div class="history-left">
-          <span class="history-code">${logs.length - index}. ${item.code}</span>
-          ${item.subtitle ? `<span class="history-sub">${item.subtitle}</span>` : ''}
-          <span class="history-meta">${item.time}</span>
+    historyList.innerHTML = logs.map((item, index) => {
+      const lines = Array.isArray(item.detailLines)
+        ? item.detailLines
+        : (item.subtitle ? [item.subtitle] : []);
+
+      return `
+        <div class="history-item">
+          <div class="history-left">
+            <div class="history-top-line">
+              <span class="history-code">${logs.length - index}. ${item.code}</span>
+              <span class="history-time">${item.time}</span>
+            </div>
+            ${lines.length ? `
+              <div class="history-detail-lines">
+                ${lines.map(line => `<div class="history-detail-line">${line}</div>`).join('')}
+              </div>
+            ` : ''}
+          </div>
+          <div class="history-right">
+            <span class="type-tag ${item.mode === 'walkie' ? 'tag-walkie' : 'tag-battery'}">
+              ${item.mode === 'walkie' ? 'Walkie' : 'Battery'}
+            </span>
+            <button type="button" class="btn-remove-row" title="Remove this item" onclick="removeHistoryItem(${index})">✕</button>
+          </div>
         </div>
-        <div class="history-right">
-          <span class="type-tag ${item.mode === 'walkie' ? 'tag-walkie' : 'tag-battery'}">
-            ${item.mode === 'walkie' ? 'Walkie' : 'Battery'}
-          </span>
-          <button type="button" class="btn-remove-row" title="Remove this item" onclick="removeHistoryItem(${index})">✕</button>
-        </div>
-      </div>
-    `).join('');
+      `;
+    }).join('');
   }
 
   // Clear All Recorded Scans
   clearHistoryBtn.addEventListener('click', () => {
     localStorage.removeItem(STORAGE_KEY);
     resultInput.value = '';
-    lastLoggedCode = '';
+    lastLoggedKey = '';
     renderHistory();
     setStatus('All scan records cleared.', '');
   });
@@ -868,16 +927,16 @@
       return;
     }
 
-    // WALKIE TALKIE MODE (Pairs OCR Asset No + QR Hardware ID/SN)
+    // WALKIE TALKIE MODE (Pairs OCR Asset No + Stacked QR Lines)
     try {
       const { data: { text } } = await Tesseract.recognize(dataUrl, 'eng');
       const parsed = parseWalkieTalkieData(text, decodedCode);
 
       if (parsed.code) {
-        recordScan(parsed.code, 'walkie', parsed.subtitle);
+        recordScan(parsed.code, 'walkie', parsed.detailLines);
         setStatus(
-          parsed.subtitle
-            ? `Asset: ${parsed.code} | QR: ${parsed.subtitle}`
+          parsed.detailLines.length
+            ? `Captured: ${parsed.code} (${parsed.detailLines.join(' | ')})`
             : `Detected: ${parsed.code}`,
           'success'
         );
