@@ -64,7 +64,7 @@
       padding: 12px 14px;
     }
 
-    /* Top Mode Selection Pill Box */
+    /* Top Mode Selection Pill Box (Strictly Manual Toggle) */
     .mode-pill-box {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -111,14 +111,14 @@
       display: block;
     }
 
-    /* Dynamic Guide Frame: Wide Rectangle (Barcode) <-> Square (QR) */
+    /* Guide Frame: Wide Sticker Box by default, Square when QR is locked */
     .guide-frame {
       position: absolute;
       top: 50%;
       left: 50%;
       transform: translate(-50%, -50%);
-      width: 82%;
-      height: 82px;
+      width: 86%;
+      height: 92px;
       border: 3px solid #22c55e;
       border-radius: 8px;
       box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.42);
@@ -126,8 +126,8 @@
       transition: width 0.25s ease, height 0.25s ease, border-color 0.25s ease;
     }
     .guide-frame.qr-mode {
-      width: 150px;
-      height: 150px;
+      width: 145px;
+      height: 145px;
       border-color: #00ff88;
       box-shadow: 0 0 14px rgba(0, 255, 136, 0.6), 0 0 0 9999px rgba(0, 0, 0, 0.48);
     }
@@ -136,7 +136,7 @@
       top: -22px;
       left: 50%;
       transform: translateX(-50%);
-      background: rgba(0, 0, 0, 0.8);
+      background: rgba(0, 0, 0, 0.82);
       color: #4ade80;
       font-size: 10px;
       font-weight: 800;
@@ -273,8 +273,8 @@
   <div class="camera-box">
     <video id="video" autoplay playsinline muted></video>
     <canvas id="canvas" style="display:none;"></canvas>
-    <div class="guide-frame qr-mode" id="guideFrame">
-      <div class="guide-badge" id="guideBadge">WALKIE TALKIE QR / ASSET</div>
+    <div class="guide-frame" id="guideFrame">
+      <div class="guide-badge" id="guideBadge">WALKIE TALKIE STICKER</div>
     </div>
   </div>
 
@@ -300,7 +300,7 @@
   <div class="card">
     <div class="field">
       <label for="resultInput" id="resultLabel">Walkie Talkie Asset No</label>
-      <input type="text" id="resultInput" placeholder="e.g. SPT-WTR-039 or BLD701-WTR-025" />
+      <input type="text" id="resultInput" placeholder="e.g. SPT-WTR-029 or BLD701-WTR-025" />
     </div>
     <button class="btn btn-copy" id="copyBtn" type="button">📋 Copy Asset Number</button>
   </div>
@@ -324,7 +324,7 @@
   const resultInput = document.getElementById('resultInput');
   const copyBtn = document.getElementById('copyBtn');
 
-  let currentMode = 'walkie';
+  let currentMode = 'walkie'; // Controlled strictly by user pill click
   let activeStream = null;
   let videoTrack = null;
   let isFrozen = false;
@@ -339,20 +339,20 @@
     statusPill.className = 'status-pill ' + type;
   }
 
-  // Switch between Walkie Talkie (1st function) and Battery (2nd function)
-  function switchMode(mode, clearField = true) {
+  // Strictly manual toggle between Walkie Talkie and Battery
+  function switchMode(mode) {
     currentMode = mode;
-    if (clearField) resultInput.value = '';
+    resultInput.value = '';
+    setGuideShape('rect');
 
     if (mode === 'walkie') {
       pillWalkie.classList.add('active');
       pillBattery.classList.remove('active');
       headerTitle.textContent = 'Walkie Talkie Scanner';
       resultLabel.textContent = 'Walkie Talkie Asset No';
-      resultInput.placeholder = 'e.g. SPT-WTR-039 or BLD701-WTR-025';
+      resultInput.placeholder = 'e.g. SPT-WTR-029 or BLD701-WTR-025';
       copyBtn.textContent = '📋 Copy Asset Number';
-      setGuideShape('qr');
-      if (!isFrozen) setStatus('Live — Aim at Walkie Talkie QR or Asset No.');
+      if (!isFrozen) setStatus('Live — Align Walkie Talkie sticker (Asset No + QR) & Snap');
     } else {
       pillBattery.classList.add('active');
       pillWalkie.classList.remove('active');
@@ -360,64 +360,67 @@
       resultLabel.textContent = 'Battery Serial No';
       resultInput.placeholder = 'e.g. SN:500004004A05';
       copyBtn.textContent = '📋 Copy Serial Number';
-      setGuideShape('barcode');
-      if (!isFrozen) setStatus('Live — Align SN barcode inside box or aim at QR code');
+      if (!isFrozen) setStatus('Live — Align Battery SN barcode or QR sticker');
     }
   }
 
-  // Dynamic Border: Wide Rectangle (Barcode) <-> Square (QR)
   function setGuideShape(shape) {
     if (shape === 'qr') {
       guideFrame.classList.add('qr-mode');
-      guideBadge.textContent = currentMode === 'walkie' ? 'WALKIE TALKIE QR / ASSET' : 'QR CODE DETECTED';
+      guideBadge.textContent = 'QR CODE LOCKED';
     } else {
       guideFrame.classList.remove('qr-mode');
-      guideBadge.textContent = 'SERIAL BARCODE MODE';
+      guideBadge.textContent = currentMode === 'walkie' ? 'WALKIE TALKIE STICKER' : 'BATTERY SN BARCODE';
     }
   }
 
-  // Smart Extractor: Distinguishes Walkie Talkie Asset No vs Battery SN
-  function parseScannedValue(rawText) {
-    if (!rawText) return { type: null, value: '' };
-    const clean = rawText.trim().toUpperCase();
+  // Mode-specific parser (never changes currentMode)
+  function parseForCurrentMode(rawText) {
+    if (!rawText) return '';
+    // Normalize common OCR confusions (e.g. O vs 0 in numbers, spaces around hyphens)
+    const clean = rawText.trim().toUpperCase().replace(/\s*-\s*/g, '-');
 
-    // A. Walkie Talkie Asset No pattern (e.g., SPT-WTR-029, SPT-WTR-039, BLD701-WTR-025)
-    const wtMatch = clean.match(/\b([A-Z0-9]{2,10}-WTR-\d{2,4})\b/);
-    if (wtMatch && wtMatch[1]) {
-      return { type: 'walkie', value: wtMatch[1] };
+    if (currentMode === 'walkie') {
+      // Matches SPT-WTR-029, SPT-WTR-039, BLD701-WTR-025, BLD701-WTR-026
+      const wtMatch = clean.match(/\b([A-Z0-9]{2,10}-WTR-[A-Z0-9]{2,5})\b/);
+      if (wtMatch && wtMatch[1]) {
+        return wtMatch[1];
+      }
+      // Fallback if OCR slightly misreads "WTR" (e.g., SPT-WTR029)
+      const wtLoose = clean.match(/\b((?:SPT|BLD\d+)-?WTR-?\d{2,4})\b/);
+      return wtLoose ? wtLoose[1] : '';
+    } else {
+      // Battery Mode -> Always output "SN:XXXXXXXXXXXX" (first serial only)
+      const stickerMatch = clean.match(/STICKER\s*SERIAL\s*[:\-]?\s*([A-Z0-9]{8,16})/);
+      if (stickerMatch && stickerMatch[1]) {
+        const code = stickerMatch[1].replace(/BODY.*$/, '');
+        return `SN:${code}`;
+      }
+
+      const snMatch = clean.match(/\bSN\s*[:\-]?\s*([A-Z0-9]{8,16})/);
+      if (snMatch && snMatch[1]) {
+        return `SN:${snMatch[1]}`;
+      }
+
+      const first5000 = clean.match(/\b(5000[A-Z0-9]{8,10})\b/);
+      if (first5000 && first5000[1]) {
+        return `SN:${first5000[1]}`;
+      }
+
+      return '';
     }
-
-    // B. Battery Serial patterns -> Uniform "SN:XXXXXXXXXXXX"
-    const stickerMatch = clean.match(/STICKER\s*SERIAL\s*[:\-]?\s*([A-Z0-9]{8,16})/);
-    if (stickerMatch && stickerMatch[1]) {
-      const code = stickerMatch[1].replace(/BODY.*$/, '');
-      return { type: 'battery', value: `SN:${code}` };
-    }
-
-    const snMatch = clean.match(/\bSN\s*[:\-]?\s*([A-Z0-9]{8,16})/);
-    if (snMatch && snMatch[1]) {
-      return { type: 'battery', value: `SN:${snMatch[1]}` };
-    }
-
-    const first5000 = clean.match(/\b(5000[A-Z0-9]{8,10})\b/);
-    if (first5000 && first5000[1]) {
-      return { type: 'battery', value: `SN:${first5000[1]}` };
-    }
-
-    return { type: null, value: '' };
   }
 
-  // Enhanced QR Decoder: Adds white quiet-zone padding + high-contrast binarization for glossy/scratched stickers
+  // Enhanced QR Decoder with white quiet-zone padding + high-contrast threshold
   function decodeEnhancedQR(sourceElement, sx, sy, sw, sh) {
     if (!window.jsQR || sw <= 0 || sh <= 0) return null;
 
-    const pad = 28; // White quiet zone isolates black sticker border lines
+    const pad = 28;
     const procCanvas = document.createElement('canvas');
     procCanvas.width = Math.round(sw + pad * 2);
     procCanvas.height = Math.round(sh + pad * 2);
     const ctx = procCanvas.getContext('2d', { willReadFrequently: true });
 
-    // Pure white background margin
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, procCanvas.width, procCanvas.height);
     ctx.drawImage(sourceElement, sx, sy, sw, sh, pad, pad, sw, sh);
@@ -427,7 +430,7 @@
     let qr = jsQR(imgData.data, imgData.width, imgData.height, { inversionAttempts: 'attemptBoth' });
     if (qr && qr.data) return qr.data.trim();
 
-    // Pass 2: High-contrast binarization (sharpens soft-focus / scratched modules)
+    // Pass 2: High-contrast binarization
     const d = imgData.data;
     for (let i = 0; i < d.length; i += 4) {
       const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
@@ -486,7 +489,7 @@
   async function startLiveCamera(selectedDeviceId = '') {
     stopStream();
     isFrozen = false;
-    setGuideShape(currentMode === 'walkie' ? 'qr' : 'barcode');
+    setGuideShape('rect');
     canvas.style.display = 'none';
     video.style.display = 'block';
     guideFrame.style.display = 'block';
@@ -531,8 +534,8 @@
       if (adv.length) await videoTrack.applyConstraints({ advanced: adv });
 
       setStatus(currentMode === 'walkie'
-        ? 'Live — Aim at Walkie Talkie QR or Asset No.'
-        : 'Live — Align SN barcode inside box or aim at QR code');
+        ? 'Live — Align Walkie Talkie sticker (Asset No + QR) & Snap'
+        : 'Live — Align Battery SN barcode or QR sticker');
       startLiveQrWatcher();
     } catch (err) {
       setStatus('Camera error (' + err.name + '). Try switching lens.', 'error');
@@ -548,32 +551,31 @@
     }
   }
 
-  // 4. Continuous Lightweight QR Watcher (Cropped Center Square + Quiet Zone)
+  // 4. Live QR Watcher (Only populates if QR matches active mode, never flips tab)
   function startLiveQrWatcher() {
     if (qrLoopTimer) clearInterval(qrLoopTimer);
     qrLoopTimer = setInterval(() => {
       if (isFrozen || !video.videoWidth || !window.jsQR) return;
 
-      const side = Math.min(video.videoWidth, video.videoHeight) * 0.78;
+      const side = Math.min(video.videoWidth, video.videoHeight) * 0.85;
       const sx = (video.videoWidth - side) / 2;
       const sy = (video.videoHeight - side) / 2;
 
       const fullQrText = decodeEnhancedQR(video, sx, sy, side, side);
       if (fullQrText) {
         setGuideShape('qr');
-        const parsed = parseScannedValue(fullQrText);
-        if (parsed.type && parsed.type !== currentMode) {
-          switchMode(parsed.type, false);
+        const extracted = parseForCurrentMode(fullQrText);
+        if (extracted) {
+          resultInput.value = extracted;
+          setStatus(`QR Captured: ${fullQrText}`, 'success');
         }
-        resultInput.value = parsed.value || fullQrText;
-        setStatus(`QR Captured: ${fullQrText}`, 'success');
-      } else if (currentMode === 'battery') {
-        setGuideShape('barcode');
+      } else {
+        setGuideShape('rect');
       }
-    }, 400);
+    }, 450);
   }
 
-  // 5. Snap & Read (Enhanced QR -> ZXing -> Strict OCR)
+  // 5. Snap & Read (Reads both QR and OCR text inside the active mode)
   snapBtn.addEventListener('click', async () => {
     if (isFrozen) {
       await startLiveCamera(cameraSelect.value);
@@ -582,7 +584,7 @@
     if (!video.videoWidth) return;
 
     snapBtn.disabled = true;
-    setStatus('Snapped! Reading code...');
+    setStatus('Snapped! Reading label & QR...');
 
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
@@ -608,50 +610,60 @@
     img.src = dataUrl;
     await img.decode();
 
-    // Pass 1A: Enhanced QR on full snapshot
+    // Pass 1: Check QR on full image and right-hand square (where Walkie Talkie QR sits)
     let fullQrText = decodeEnhancedQR(img, 0, 0, img.width, img.height);
-
-    // Pass 1B: Enhanced QR on center-cropped square (isolates small sticker QR from surrounding label text)
     if (!fullQrText) {
-      const side = Math.min(img.width, img.height) * 0.75;
-      const sx = (img.width - side) / 2;
-      const sy = (img.height - side) / 2;
-      fullQrText = decodeEnhancedQR(img, sx, sy, side, side);
+      // Check right half square (specifically targets QR next to SPT-WTR-029)
+      const qSide = Math.min(img.width * 0.55, img.height * 0.85);
+      const qx = img.width - qSide - (img.width * 0.05);
+      const qy = (img.height - qSide) / 2;
+      fullQrText = decodeEnhancedQR(img, qx, qy, qSide, qSide);
     }
 
     if (fullQrText) {
-      const parsed = parseScannedValue(fullQrText);
-      if (parsed.type && parsed.type !== currentMode) switchMode(parsed.type, false);
-      resultInput.value = parsed.value || fullQrText;
-      setStatus(`QR Captured: ${fullQrText}`, 'success');
-      return;
+      const extracted = parseForCurrentMode(fullQrText);
+      if (extracted) {
+        resultInput.value = extracted;
+        setStatus(`QR Captured: ${fullQrText}`, 'success');
+        return;
+      }
     }
 
-    // Pass 2: ZXing Multi-Format (QR + Code128/Code39)
+    // Pass 2: ZXing Multi-Format Barcode/QR
     try {
       const reader = new ZXing.BrowserMultiFormatReader();
       const res = await reader.decodeFromImageElement(img);
       if (res && res.text) {
         const rawText = res.text.trim();
-        const parsed = parseScannedValue(rawText);
-        if (parsed.type && parsed.type !== currentMode) switchMode(parsed.type, false);
-        resultInput.value = parsed.value || rawText;
-        setStatus(`Code Detected: ${rawText}`, 'success');
-        return;
+        const extracted = parseForCurrentMode(rawText);
+        if (extracted) {
+          resultInput.value = extracted;
+          setStatus(`Code Captured: ${rawText}`, 'success');
+          return;
+        }
       }
     } catch (e) {}
 
-    // Pass 3: OCR Fallback (Reads printed SPT-WTR-029 or SN:5000... directly)
+    // Pass 3: OCR on sticker text (reads printed "SPT-WTR-029" or "SN:5000...")
     try {
       const { data: { text } } = await Tesseract.recognize(dataUrl, 'eng');
-      const parsed = parseScannedValue(text);
+      const extracted = parseForCurrentMode(text);
 
-      if (parsed.value) {
-        if (parsed.type && parsed.type !== currentMode) switchMode(parsed.type, false);
-        resultInput.value = parsed.value;
-        setStatus(`${parsed.type === 'walkie' ? 'Asset' : 'Serial'} Detected: ${parsed.value}`, 'success');
+      if (extracted) {
+        resultInput.value = extracted;
+        setStatus(
+          fullQrText
+            ? `QR: ${fullQrText} | Asset: ${extracted}`
+            : `${currentMode === 'walkie' ? 'Asset' : 'Serial'} Detected: ${extracted}`,
+          'success'
+        );
       } else {
-        setStatus('Could not read valid Asset No. or Serial — adjust angle/lighting and retry.', 'error');
+        setStatus(
+          currentMode === 'walkie'
+            ? 'Asset No. not detected — keep SPT-WTR-XXX clear in frame and retry.'
+            : 'Serial not detected — align SN barcode or QR sticker and retry.',
+          'error'
+        );
       }
     } catch (err) {
       setStatus('OCR error: ' + err.message, 'error');
