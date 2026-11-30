@@ -87,7 +87,7 @@
       text-overflow: ellipsis;
     }
 
-    /* Responsive Input Section (Fits narrow & wide phones without clipping Scan) */
+    /* Responsive Input Section */
     .input-section {
       padding: 12px 12px 10px;
       background-color: #ffffff;
@@ -229,7 +229,7 @@
       display: flex;
       flex-direction: column;
       background-color: var(--bg-gray);
-      padding: 10px 12px 12px;
+      padding: 10px 10px 12px;
       border-top: 1px solid #e2e8f0;
     }
 
@@ -241,14 +241,14 @@
       background: #ffffff;
       border: 1px solid #cbd5e1;
       border-radius: 16px;
-      padding: 10px 10px 8px;
+      padding: 10px 8px 8px;
     }
 
     .list-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding-bottom: 8px;
+      padding: 0 2px 8px;
       border-bottom: 1px solid #e2e8f0;
       margin-bottom: 8px;
       flex-shrink: 0;
@@ -275,7 +275,7 @@
       cursor: pointer;
     }
 
-    /* Compact Scrollable List with Narrow Gap */
+    /* Compact Scrollable List */
     .scanned-list {
       flex: 1;
       min-height: 0;
@@ -283,18 +283,18 @@
       display: flex;
       flex-direction: column;
       gap: 5px;
-      padding-right: 2px;
       -webkit-overflow-scrolling: touch;
     }
 
+    /* Compact Scanned Card with Left-Shifted Text & Small Right Delete */
     .item-card {
       display: flex;
       align-items: center;
       justify-content: space-between;
       background: #ffffff;
       border: 1px solid var(--card-border);
-      border-radius: 11px;
-      padding: 8px 10px;
+      border-radius: 10px;
+      padding: 7px 6px 7px 8px;
       box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
       flex-shrink: 0;
     }
@@ -302,16 +302,17 @@
     .item-left {
       display: flex;
       align-items: flex-start;
-      gap: 6px;
+      gap: 5px;
       flex: 1;
       min-width: 0;
     }
 
     .item-index {
-      font-size: 15px;
+      font-size: clamp(13.5px, 3.8vw, 15px);
       font-weight: 800;
       color: #000000;
-      line-height: 1.2;
+      line-height: 1.25;
+      flex-shrink: 0;
     }
 
     .item-body {
@@ -319,39 +320,48 @@
       min-width: 0;
     }
 
+    /* Single-Line Asset + DEPT + Days Ago */
     .item-top-line {
       display: flex;
       align-items: baseline;
-      flex-wrap: wrap;
-      gap: 6px;
+      flex-wrap: nowrap;
+      white-space: nowrap;
+      gap: 5px;
       margin-bottom: 2px;
+      overflow: hidden;
     }
 
     .item-wt-no {
-      font-size: 16px;
+      font-size: clamp(13.5px, 3.9vw, 16px);
       font-weight: 800;
       color: #000000;
-      letter-spacing: 0.2px;
+      letter-spacing: 0.1px;
     }
 
     .item-dept {
-      font-size: 12px;
+      font-size: clamp(11px, 3.1vw, 12px);
       font-weight: 800;
       color: #000000;
       text-transform: uppercase;
     }
 
     .item-age {
-      font-size: 12px;
+      font-size: clamp(11px, 3.1vw, 12px);
       color: #1e293b;
       font-weight: 500;
     }
 
-    .item-detail-line {
-      font-size: 12.5px;
+    /* Side-by-Side ISSI & S/N Row */
+    .item-sub-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: nowrap;
+      white-space: nowrap;
+      gap: 12px;
+      font-size: clamp(11.5px, 3.2vw, 12.5px);
       color: #0f172a;
       line-height: 1.3;
-      font-weight: 400;
+      overflow: hidden;
     }
 
     .not-found-badge {
@@ -361,25 +371,26 @@
       font-weight: 600;
       color: #b45309;
       background: #fef3c7;
-      padding: 2px 6px;
+      padding: 1px 6px;
       border-radius: 4px;
     }
 
+    /* Smaller Right-Aligned Remove Button */
     .remove-btn {
-      width: 28px;
-      height: 28px;
-      border-radius: 8px;
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
       background-color: #fef2f2;
       border: 1px solid #fecaca;
       color: var(--danger-text);
-      font-size: 14px;
+      font-size: 12px;
       font-weight: 700;
       display: flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
       flex-shrink: 0;
-      margin-left: 8px;
+      margin-left: 4px;
     }
 
     .empty-state {
@@ -610,7 +621,6 @@
     const fullCode = `${selectedPrefix}${digits}`;
     const matchedRecord = walkieMemoryMap.get(normalizeAssetNo(fullCode)) || null;
 
-    // Remove existing entry if re-scanned and append latest scan at the bottom
     scannedItems = scannedItems.filter(item => item.code !== fullCode);
     scannedItems.push({
       code: fullCode,
@@ -626,7 +636,6 @@
       document.activeElement.blur();
     }
 
-    // Re-render and scroll to bottom after keyboard collapses
     renderScannedList(true);
     setTimeout(() => renderScannedList(true), 120);
   }
@@ -714,8 +723,10 @@
                 <span class="item-dept">${dept}</span>
                 ${prevUsed ? `<span class="item-age">${prevUsed}</span>` : ""}
               </div>
-              <div class="item-detail-line">ISSI ${issi}</div>
-              <div class="item-detail-line">S/N : ${sn}</div>
+              <div class="item-sub-row">
+                <span>ISSI ${issi}</span>
+                <span>S/N : ${sn}</span>
+              </div>
             </div>
           </div>
           <button type="button" class="remove-btn" onclick="removeItem(${idx})">✕</button>
