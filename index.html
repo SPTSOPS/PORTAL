@@ -453,13 +453,13 @@
     <!-- MAIN HOME PAGE -->
     <div id="mainView" class="view-screen hidden">
       
-      <!-- Top User Name & Badges -->
+      <!-- Top User Name & Badges (Populated dynamically on login) -->
       <div class="user-header-card">
-        <div class="user-name-title" id="displayName">NOFIJUIDI BIN JUMRI</div>
+        <div class="user-name-title" id="displayName">--</div>
         <div class="badge-row">
-          <span class="pill-badge" id="displayCompany">SPTS</span>
-          <span class="pill-badge pill-badge-teal" id="displayUserId">ID : T5218</span>
-          <span class="pill-badge" id="displayGroup">Group : OFFICE</span>
+          <span class="pill-badge" id="displayCompany">--</span>
+          <span class="pill-badge pill-badge-teal" id="displayUserId">ID : --</span>
+          <span class="pill-badge" id="displayGroup">Group : --</span>
         </div>
       </div>
 
@@ -467,7 +467,7 @@
       <div class="modules-container">
         
         <!-- Module 1: Equipment Checklist -->
-        <div id="card-equipment-checklist" class="nav-card-teal" onclick="navigateTo('./modules/equipment-checklist.html')">
+        <div id="card-equipment-checklist" class="nav-card-teal" onclick="navigateTo('modules/equipment-checklist.html')">
           <div class="nav-icon-box">
             <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
           </div>
@@ -478,7 +478,7 @@
         </div>
 
         <!-- Module 2: Manpower Booking -->
-        <div id="card-manpower-booking" class="nav-card-teal" onclick="navigateTo('./modules/manpower-booking.html')">
+        <div id="card-manpower-booking" class="nav-card-teal" onclick="navigateTo('modules/manpower-booking.html')">
           <div class="nav-icon-box">
             <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
           </div>
@@ -489,7 +489,7 @@
         </div>
 
         <!-- Module 3: Walkie Talkie Declaration -->
-        <div id="card-walkie-talkie" class="nav-card-teal" onclick="navigateTo('./modules/walkie-talkie-declaration.html')">
+        <div id="card-walkie-talkie" class="nav-card-teal" onclick="navigateTo('modules/walkie-talkie-declaration.html')">
           <div class="nav-icon-box">
             <svg viewBox="0 0 24 24"><rect x="5" y="9" width="14" height="12" rx="2"/><path d="M12 9V3"/><circle cx="12" cy="3" r="1"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="16" x2="13" y2="16"/></svg>
           </div>
@@ -500,7 +500,7 @@
         </div>
 
         <!-- Module 4: Serial & Barcode Scanner -->
-        <div id="card-serial-scanner" class="nav-card-teal" onclick="navigateTo('./modules/serial-scanner.html')">
+        <div id="card-serial-scanner" class="nav-card-teal" onclick="navigateTo('modules/serial-scanner.html')">
           <div class="nav-icon-box">
             <svg viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="9" y1="9" x2="9" y2="15"/><line x1="15" y1="9" x2="15" y2="15"/></svg>
           </div>
@@ -511,7 +511,7 @@
         </div>
 
         <!-- Module 5: Historical Record -->
-        <div id="card-historical-record" class="nav-card-teal" onclick="navigateTo('./modules/historical-record.html')">
+        <div id="card-historical-record" class="nav-card-teal" onclick="navigateTo('modules/historical-record.html')">
           <div class="nav-icon-box">
             <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z"/><line x1="7" y1="7" x2="17" y2="7"/><line x1="7" y1="11" x2="17" y2="11"/><line x1="7" y1="15" x2="13" y2="15"/></svg>
           </div>
@@ -522,7 +522,7 @@
         </div>
 
         <!-- Module 6: Incoming Operation Activities -->
-        <div id="card-incoming-activities" class="nav-card-teal" onclick="navigateTo('./modules/incoming-operation-activities.html')">
+        <div id="card-incoming-activities" class="nav-card-teal" onclick="navigateTo('modules/incoming-operation-activities.html')">
           <div class="nav-icon-box">
             <svg viewBox="0 0 24 24"><rect x="1" y="3" width="15" height="13" rx="2"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
           </div>
@@ -533,7 +533,7 @@
         </div>
 
         <!-- Module 7: Contacts Directory -->
-        <div id="card-contacts-directory" class="nav-card-teal" onclick="navigateTo('./modules/contacts.html')">
+        <div id="card-contacts-directory" class="nav-card-teal" onclick="navigateTo('modules/contacts.html')">
           <div class="nav-icon-box">
             <svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
           </div>
@@ -625,7 +625,7 @@
 
       const monthNames = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"];
       const now = new Date();
-      const currentMonth = now.getMonth() + 1; // 1 to 12
+      const currentMonth = now.getMonth() + 1;
       const currentMonthName = monthNames[now.getMonth()];
 
       titleElem.innerText = `${currentMonthName}'S BIRTHDAY`;
@@ -667,13 +667,11 @@
         return null;
       }
 
-      // Filter staff matching current month
       const monthlyBirthdays = staffList.filter(item => {
         const parsed = parseCol2Code(item.col2 || item.dob);
         return parsed && parsed.month === currentMonth;
       });
 
-      // Sort ascending by Day
       monthlyBirthdays.sort((a, b) => {
         return parseCol2Code(a.col2 || a.dob).day - parseCol2Code(b.col2 || b.dob).day;
       });
@@ -734,24 +732,8 @@
       }
     }
 
-    async function navigateTo(path) {
-      try {
-        const check = await fetch(path, { method: 'HEAD', cache: 'no-store' });
-        if (check.ok) {
-          window.location.href = path;
-          return;
-        }
-        // Fallback check if file was uploaded to root folder instead of modules/
-        const rootFallback = path.replace('./modules/', './');
-        const checkRoot = await fetch(rootFallback, { method: 'HEAD', cache: 'no-store' });
-        if (checkRoot.ok) {
-          window.location.href = rootFallback;
-          return;
-        }
-        alert(`File not found on GitHub Pages:\n${path}\n\nCheck that the file exists inside your 'modules/' folder in lowercase.`);
-      } catch (err) {
-        window.location.href = path;
-      }
+    function navigateTo(path) {
+      window.location.href = path;
     }
 
     function getPropValue(obj, keys, defaultValue = 'N/A') {
@@ -773,7 +755,6 @@
 
       const allCards = [eqCard, mpCard, wtCard, scanCard, histCard, incCard, contactsCard];
 
-      // Default (Access is null / empty / N/A): Show all modules
       allCards.forEach(card => {
         if (card) card.classList.remove('hidden');
       });
@@ -784,13 +765,10 @@
       const accessLevel = (rawAccess === 'N/A' || rawAccess === 'null') ? '' : String(rawAccess).trim();
 
       if (accessLevel === '1') {
-        // Access 1: Cannot access Manpower Booking
         if (mpCard) mpCard.classList.add('hidden');
       } else if (accessLevel === '2') {
-        // Access 2: Cannot access Equipment Checklist
         if (eqCard) eqCard.classList.add('hidden');
       } else if (accessLevel === '3') {
-        // Access 3: Can access Historical Records, Incoming Activities, and Contacts only
         if (eqCard) eqCard.classList.add('hidden');
         if (mpCard) mpCard.classList.add('hidden');
         if (wtCard) wtCard.classList.add('hidden');
