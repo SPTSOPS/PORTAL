@@ -285,7 +285,7 @@
         <!-- Top Header Banner with Back to Portal Navigation -->
         <header class="top-banner flex items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
-                <a href="https://sptsops.github.io/PORTAL/" class="btn-back-portal" title="Back to Operation Portal">
+                <a href="../index.html" class="btn-back-portal" title="Back to Operation Portal">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"></path>
                     </svg>
@@ -458,8 +458,6 @@
          * Complete Contact Directory Data
          * Grouped by department ribbon category: HOTLINE, OPS, FEM, CSD, QHSSE
          */
-        const PORTAL_HOME_URL = "https://sptsops.github.io/PORTAL/";
-
         const DIRECTORY_DATA = [
             {
                 id: 'hotline-contacts',
@@ -687,7 +685,404 @@
         const viewListBtn = document.getElementById('view-list-btn');
         const copyToast = document.getElementById('copy-toast');
         const copyToastText = document.getElementById('copy-toast-text');
-        let toastTimer;
+        let toastTimer = null;
+
+        // Modal DOM References
+        const mobileActionModal = document.getElementById('mobile-action-modal');
+        const modalContactName = document.getElementById('modal-contact-name');
+        const modalContactNumber = document.getElementById('modal-contact-number');
+        const modalCallBtn = document.getElementById('modal-call-btn');
+        const modalWhatsappBtn = document.getElementById('modal-whatsapp-btn');
+        const modalCloseX = document.getElementById('modal-close-x');
+        const modalCancelBtn = document.getElementById('modal-cancel-btn');
+
+        /**
+         * Copy text helper using execCommand fallback for iframe/webview compatibility
+         */
+        function copyNumberToClipboard(text, label) {
+            const tempInput = document.createElement('input');
+            tempInput.value = text;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            try {
+                document.execCommand('copy');
+                copyToastText.textContent = `Copied ${label}: ${text}`;
+                copyToast.classList.remove('hidden');
+                copyToast.classList.add('flex');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => {
+                    copyToast.classList.add('hidden');
+                    copyToast.classList.remove('flex');
+                }, 2200);
+            } catch (err) {
+                // Silent fallback if blocked
+            }
+            document.body.removeChild(tempInput);
+        }
+
+        /**
+         * Calculate and display contact counts inside the left ribbon badges
+         */
+        function updateRibbonCounts() {
+            const counts = { ALL: 0, HOTLINE: 0, OPS: 0, FEM: 0, CSD: 0, QHSSE: 0 };
+
+            DIRECTORY_DATA.forEach(section => {
+                let secCount = 0;
+                if (section.rows) secCount += section.rows.length;
+                if (section.topRows) secCount += section.topRows.length;
+                if (section.subSections) {
+                    section.subSections.forEach(sub => {
+                        secCount += sub.rows.length;
+                    });
+                }
+                counts[section.category] = (counts[section.category] || 0) + secCount;
+                counts.ALL += secCount;
+            });
+
+            document.querySelectorAll('.ribbon-count').forEach(badge => {
+                const key = badge.dataset.count;
+                badge.textContent = counts[key] ?? 0;
+            });
+        }
+
+        /**
+         * Open Call / WhatsApp choice popup for a mobile number
+         */
+        function openMobileActionModal(name, rawNumber) {
+            const cleanTel = rawNumber.replace(/[^\d+]/g, '');
+            const waDigits = rawNumber.replace(/\D/g, '');
+
+            modalContactName.textContent = name;
+            modalContactNumber.textContent = rawNumber;
+            modalCallBtn.href = `tel:${cleanTel}`;
+            modalWhatsappBtn.href = `https://wa.me/${waDigits}`;
+
+            mobileActionModal.classList.remove('hidden');
+        }
+
+        /**
+         * Close Call / WhatsApp popup
+         */
+        function closeMobileActionModal() {
+            mobileActionModal.classList.add('hidden');
+        }
+
+        // Modal dismissal handlers
+        modalCloseX.addEventListener('click', closeMobileActionModal);
+        modalCancelBtn.addEventListener('click', closeMobileActionModal);
+        mobileActionModal.addEventListener('click', (e) => {
+            if (e.target === mobileActionModal) {
+                closeMobileActionModal();
+            }
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !mobileActionModal.classList.contains('hidden')) {
+                closeMobileActionModal();
+            }
+        });
+
+        /**
+         * Render action pill for mobile popup trigger or direct extension dial link (+6072535888,XXXX)
+         */
+        function renderActionControl(row, isMobile) {
+            const num = (row.number || '').trim();
+            if (!num || num === '-') {
+                return `<span class="text-xs font-semibold text-slate-400 px-3 py-1 bg-slate-100 rounded-full">No Ext</span>`;
+            }
+
+            const escapedName = (row.name || 'Contact').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            const escapedNum = num.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+            if (isMobile) {
+                return `
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button
+                            type="button"
+                            onclick="openMobileActionModal('${escapedName}', '${escapedNum}')"
+                            class="dial-pill mobile-pill cursor-pointer"
+                            title="Call or WhatsApp ${row.name}"
+                        >
+                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"></path>
+                            </svg>
+                            <span>${num}</span>
+                        </button>
+                        <button
+                            type="button"
+                            onclick="copyNumberToClipboard('${escapedNum}', '${escapedName}')"
+                            class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition"
+                            title="Copy mobile number"
+                            aria-label="Copy mobile number"
+                        >
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                            </svg>
+                        </button>
+                    </div>
+                `;
+            }
+
+            // 4-digit extension: displays only 4 digits, dials tel:+6072535888,XXXX immediately on click
+            const dialHref = `tel:${PABX_PREFIX},${num}`;
+            return `
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <a
+                        href="${dialHref}"
+                        class="dial-pill"
+                        title="Dial ${PABX_PREFIX},${num}"
+                    >
+                        <svg class="w-3.5 h-3.5 text-[#13547a] shrink-0 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"></path>
+                        </svg>
+                        <span>${num}</span>
+                    </a>
+                    <button
+                        type="button"
+                        onclick="copyNumberToClipboard('${PABX_PREFIX},${escapedNum}', 'Ext ${escapedNum}')"
+                        class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition"
+                        title="Copy full dial string (${PABX_PREFIX},${num})"
+                        aria-label="Copy extension"
+                    >
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                        </svg>
+                    </button>
+                </div>
+            `;
+        }
+
+        /**
+         * Render a single contact row inside a department card
+         */
+        function renderContactRow(row, isMobile) {
+            const displayName = row.name
+                ? `<span class="text-sm font-medium text-slate-800 leading-snug">${row.name}</span>`
+                : `<span class="text-xs italic text-slate-400">General Line / Unassigned</span>`;
+
+            return `
+                <div class="contact-row">
+                    <div class="min-w-0 pr-2">${displayName}</div>
+                    ${renderActionControl(row, isMobile)}
+                </div>
+            `;
+        }
+
+        /**
+         * Render all matching directory cards
+         */
+        function renderDirectory() {
+            const q = searchQuery.trim().toLowerCase();
+            directoryContainer.innerHTML = '';
+            let renderedCards = 0;
+            let totalVisibleContacts = 0;
+
+            DIRECTORY_DATA.forEach(section => {
+                // Department category filter
+                if (activeCategory !== 'ALL' && section.category !== activeCategory) {
+                    return;
+                }
+
+                // Handle sections with sub-banners (QHSSE)
+                if (section.subSections) {
+                    const matchedTopRows = (section.topRows || []).filter(r =>
+                        !q ||
+                        r.name.toLowerCase().includes(q) ||
+                        r.number.toLowerCase().includes(q) ||
+                        section.title.toLowerCase().includes(q)
+                    );
+
+                    const filteredSubSections = section.subSections.map(sub => {
+                        const matchedRows = sub.rows.filter(r =>
+                            !q ||
+                            r.name.toLowerCase().includes(q) ||
+                            r.number.toLowerCase().includes(q) ||
+                            sub.banner.toLowerCase().includes(q) ||
+                            section.title.toLowerCase().includes(q)
+                        );
+                        return { ...sub, rows: matchedRows };
+                    }).filter(sub => !q || sub.rows.length > 0);
+
+                    const totalSubRows = matchedTopRows.length + filteredSubSections.reduce((acc, s) => acc + s.rows.length, 0);
+                    if (q && totalSubRows === 0) return;
+
+                    totalVisibleContacts += totalSubRows;
+
+                    const card = document.createElement('section');
+                    card.className = 'dept-card table-animate';
+
+                    let html = `
+                        <div class="dept-card-header" style="background-color: ${section.headerBg}; color: ${section.headerText};">
+                            <span>${section.title}</span>
+                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-black/15">${totalSubRows}</span>
+                        </div>
+                        <div class="bg-slate-100 px-4 py-1.5 border-b border-slate-200 flex justify-between text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                            <span>Name / Unit</span>
+                            <span>${section.secondColLabel}</span>
+                        </div>
+                        <div>
+                    `;
+
+                    matchedTopRows.forEach(row => {
+                        html += renderContactRow(row, false);
+                    });
+
+                    filteredSubSections.forEach(sub => {
+                        html += `<div class="sub-section-banner">${sub.banner}</div>`;
+                        if (sub.rows.length === 0) {
+                            html += `<div class="contact-row text-xs text-slate-400 italic">No direct extension listed</div>`;
+                        } else {
+                            sub.rows.forEach(row => {
+                                html += renderContactRow(row, false);
+                            });
+                        }
+                    });
+
+                    html += `</div>`;
+                    card.innerHTML = html;
+                    directoryContainer.appendChild(card);
+                    renderedCards++;
+                    return;
+                }
+
+                // Standard flat department card
+                const filteredRows = section.rows.filter(r =>
+                    !q ||
+                    r.name.toLowerCase().includes(q) ||
+                    r.number.toLowerCase().includes(q) ||
+                    section.title.toLowerCase().includes(q)
+                );
+
+                if (q && filteredRows.length === 0) return;
+
+                totalVisibleContacts += filteredRows.length;
+
+                const card = document.createElement('section');
+                card.className = 'dept-card table-animate';
+
+                let html = `
+                    <div class="dept-card-header" style="background-color: ${section.headerBg}; color: ${section.headerText};">
+                        <span>${section.title}</span>
+                        <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-black/15">${filteredRows.length}</span>
+                    </div>
+                    <div class="bg-slate-100 px-4 py-1.5 border-b border-slate-200 flex justify-between text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                        <span>Name / Unit</span>
+                        <span>${section.secondColLabel}</span>
+                    </div>
+                    <div>
+                `;
+
+                filteredRows.forEach(row => {
+                    html += renderContactRow(row, Boolean(section.isMobile));
+                });
+
+                html += `</div>`;
+                card.innerHTML = html;
+                directoryContainer.appendChild(card);
+                renderedCards++;
+            });
+
+            visibleCountLabel.textContent = `(${totalVisibleContacts} contact${totalVisibleContacts === 1 ? '' : 's'})`;
+
+            // Toggle empty state
+            if (renderedCards === 0) {
+                emptyState.classList.remove('hidden');
+            } else {
+                emptyState.classList.add('hidden');
+            }
+        }
+
+        /**
+         * Switch between 2-column Grid view and 1-column List view
+         */
+        function setLayoutMode(mode) {
+            layoutMode = mode;
+            if (mode === 'grid') {
+                directoryContainer.className = 'grid grid-cols-1 lg:grid-cols-2 gap-5 items-start';
+                viewGridBtn.className = 'px-2.5 py-1.5 text-xs font-semibold rounded-md bg-[#13547a] text-white transition flex items-center gap-1';
+                viewListBtn.className = 'px-2.5 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition flex items-center gap-1';
+            } else {
+                directoryContainer.className = 'flex flex-col gap-5 max-w-2xl';
+                viewListBtn.className = 'px-2.5 py-1.5 text-xs font-semibold rounded-md bg-[#13547a] text-white transition flex items-center gap-1';
+                viewGridBtn.className = 'px-2.5 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition flex items-center gap-1';
+            }
+        }
+
+        viewGridBtn.addEventListener('click', () => setLayoutMode('grid'));
+        viewListBtn.addEventListener('click', () => setLayoutMode('list'));
+
+        /**
+         * Update active ribbon state & filter label
+         */
+        function setCategoryFilter(category) {
+            activeCategory = category;
+
+            ribbonButtons.forEach(btn => {
+                if (btn.dataset.dept === category) {
+                    btn.classList.add('active');
+                } else {
+                    btn.classList.remove('active');
+                }
+            });
+
+            const labels = {
+                ALL: 'ALL DEPARTMENTS',
+                HOTLINE: 'HOTLINE CONTACTS',
+                OPS: 'OPS (EXECUTION & PLANNING)',
+                FEM: 'FEM (FACILITIES, EQUIPMENT & MAINTENANCE)',
+                CSD: 'CSD (CORPORATE SERVICES DEPARTMENT)',
+                QHSSE: 'QHSSE (QUALITY, SAFETY, SECURITY & ENVIRONMENT)'
+            };
+
+            activeFilterBadge.textContent = labels[category] || category;
+            renderDirectory();
+        }
+
+        // Ribbon click events (clicking active ribbon again toggles back to ALL)
+        ribbonButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const selected = btn.dataset.dept;
+                if (selected === activeCategory && selected !== 'ALL') {
+                    setCategoryFilter('ALL');
+                } else {
+                    setCategoryFilter(selected);
+                }
+            });
+        });
+
+        // Search input events
+        searchInput.addEventListener('input', (e) => {
+            searchQuery = e.target.value;
+            clearSearchBtn.classList.toggle('hidden', !searchQuery);
+            renderDirectory();
+        });
+
+        clearSearchBtn.addEventListener('click', () => {
+            searchQuery = '';
+            searchInput.value = '';
+            clearSearchBtn.classList.add('hidden');
+            renderDirectory();
+        });
+
+        // Reset triggers
+        function resetAllFilters() {
+            searchQuery = '';
+            searchInput.value = '';
+            clearSearchBtn.classList.add('hidden');
+            setCategoryFilter('ALL');
+        }
+
+        document.getElementById('btn-reset-top').addEventListener('click', resetAllFilters);
+        document.getElementById('btn-empty-reset').addEventListener('click', resetAllFilters);
+        document.getElementById('header-reset').addEventListener('click', resetAllFilters);
+
+        // Initial render on window load
+        window.addEventListener('DOMContentLoaded', () => {
+            updateRibbonCounts();
+            renderDirectory();
+        });
     </script>
+
+    <!-- Global Full-Screen Trigger -->
+    <script src="../js/fullscreen-global.js"></script>
 </body>
 </html>
