@@ -385,6 +385,7 @@
   </div>
 
   <script>
+    const PORTAL_HOME_URL = "https://sptsops.github.io/PORTAL/";
     const ACTIVITIES_FLOW_URL = "https://default227dccee4218411f91e74dabddf0f5.f8.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/03/workflows/b9402ed6963f4ffb9e8a0cc515524257/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=dAeC5Re7BEQYm1twyCdaWCPGJTAtP79JaUqVY1sQGIk";
 
     const CACHE_KEY = "spts_incoming_activities_cache";
@@ -454,13 +455,13 @@
     }
 
     function goHome() {
-      window.location.href = '../index.html';
+      window.location.href = PORTAL_HOME_URL;
     }
 
     function checkSession() {
       const activeSession = sessionStorage.getItem('userSession');
       if (!activeSession) {
-        window.location.href = '../index.html';
+        window.location.href = PORTAL_HOME_URL;
       }
     }
 
@@ -687,7 +688,6 @@
         isPinching = true;
         isPanning = false;
 
-        // Account for existing scrollTop if zooming in from 1x
         if (scale === 1 && stageEl.scrollTop > 0) {
           translateY = -stageEl.scrollTop;
           stageEl.scrollTop = 0;
@@ -702,7 +702,6 @@
         startTransX = translateX;
         startTransY = translateY;
       } else if (e.touches.length === 1) {
-        // Double-tap to reset when zoomed in
         const now = Date.now();
         if (now - lastTapTime < 280 && scale > 1) {
           e.preventDefault();
@@ -730,7 +729,6 @@
         const nextScale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, startScale * (currentDist / startDist)));
         const ratio = nextScale / startScale;
 
-        // Anchor focal point stationary between fingers
         translateX = currentMid.x - (startMidX - startTransX) * ratio;
         translateY = currentMid.y - (startMidY - startTransY) * ratio;
         scale = nextScale;
