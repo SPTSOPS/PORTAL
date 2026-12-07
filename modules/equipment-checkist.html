@@ -734,12 +734,7 @@
   </div>
 
   <script>
-    const PORTAL_HOME_URL = "https://sptsops.github.io/PORTAL/";
     const INSPECTION_SUBMIT_FLOW_URL = "https://default227dccee4218411f91e74dabddf0f5.f8.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/08/workflows/d7ac73d3d7d7423eb077a2895b0738df/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=OLDn8ig2sbXDzxKke7ijuD4cLHTaQS-3v2oVkSIDrMw";
-
-    function goHome() {
-      window.location.href = PORTAL_HOME_URL;
-    }
 
     // Embedded Default Database
     const DEFAULT_EQUIPMENT_DATABASE = {
@@ -1190,8 +1185,723 @@
             "Warning Siren"
           ]
         }
+      ],
+      "SHIPLOADER": [
+        {
+          sectionTitle: "OPERATOR CABIN / ELECTRICAL CABIN",
+          items: [
+            "Air-condition",
+            "Control Panel - Pushbuttons and Switch key",
+            "Cabin glass / window",
+            "Touch Panel",
+            "Flood Light",
+            "Operator seat",
+            "Cabin cleanliness",
+            "CCTV Monitor"
+          ]
+        },
+        {
+          sectionTitle: "SAFETY FEATURES",
+          items: [
+            "Fire Extinguisher",
+            "Operator cabin access door",
+            "Emergency Stop Button (Operator Cabin)",
+            "Beacon Light",
+            "Siren"
+          ]
+        },
+        {
+          sectionTitle: "TRAVELLING SYSTEM",
+          items: [
+            "Travelling Motor",
+            "Travelling Gearbox",
+            "Tripper",
+            "Storm lock - Released condition",
+            "Cable Reel Motor",
+            "Power Cable",
+            "Warning Beacon Light",
+            "Warning Siren",
+            "Air Compressor"
+          ]
+        },
+        {
+          sectionTitle: "BOOM SYSTEM",
+          items: [
+            "Boom Conveyor",
+            "Telescopic Chute",
+            "Chute with Skirts",
+            "Slew lock - Released condition",
+            "Hydraulic System"
+          ]
+        },
+        {
+          sectionTitle: "RADIO REMOTE CONTROLLER (RRC)",
+          items: [
+            "Joystick and Switch key",
+            "Rechargeable Battery"
+          ]
+        }
       ]
     };
+
+    // Specific Conveyor & Transfer Point Schemas
+    const CONVEYOR_SCHEMAS = {
+      "BC01": [
+        { sectionTitle: "CONVEYOR BELT AND SCRAPER", items: BELT_SCRAPER_9_ITEMS },
+        { sectionTitle: "METAL DETECTION / SEPARATOR", items: ["Magnetic Separator"] },
+        { sectionTitle: "PULLEY (HEAD / SNUB / TAIL)", items: PULLEY_5_ITEMS },
+        { sectionTitle: "IDLER", items: IDLER_ITEMS }
+      ],
+      "BC02": [
+        { sectionTitle: "CONVEYOR BELT AND SCRAPER", items: BELT_SCRAPER_9_ITEMS },
+        { sectionTitle: "METAL DETECTION / SEPARATOR", items: ["Metal detector"] },
+        { sectionTitle: "IDLER", items: IDLER_ITEMS }
+      ],
+      "BC03": [
+        { sectionTitle: "CONVEYOR BELT AND SCRAPER", items: BELT_SCRAPER_9_ITEMS },
+        { sectionTitle: "IDLER", items: IDLER_ITEMS }
+      ],
+      "BC04": [
+        { sectionTitle: "CONVEYOR BELT AND SCRAPER", items: BELT_SCRAPER_9_ITEMS },
+        { sectionTitle: "IDLER", items: IDLER_ITEMS }
+      ],
+      "PC01": [
+        { sectionTitle: "CONVEYOR BELT AND SCRAPER", items: BELT_SCRAPER_9_ITEMS },
+        { sectionTitle: "IDLER", items: IDLER_ITEMS }
+      ],
+      "TP01": [
+        { sectionTitle: "TRANSFER POINT AND SIDE SKIRTING", items: TRANSFER_POINT_BASE_ITEMS }
+      ],
+      "TP_HEAVY": [
+        { sectionTitle: "TRANSFER POINT AND SIDE SKIRTING", items: TRANSFER_POINT_BASE_ITEMS },
+        { sectionTitle: "MOTOR HEAD", items: MOTOR_HEAD_ITEMS },
+        { sectionTitle: "GEARBOX", items: GEARBOX_ITEMS },
+        { sectionTitle: "PULLEY (HEAD / SNUB / TAIL)", items: PULLEY_FULL_ITEMS }
+      ],
+      "DUH": [
+        {
+          sectionTitle: "DUMPER UNLOADING HOPPER",
+          items: [
+            "Body hole / bolt nut missing",
+            "Wear liner- missing worn out. broken",
+            "Rubber skirts had issues",
+            "Materials spillage",
+            "Rod gate condition",
+            "Grating floor condition",
+            "Earthing clamp",
+            "Tyre stopper",
+            "Water dust suppression",
+            "Piping system condition",
+            "Motor blower"
+          ]
+        }
+      ]
+    };
+
+    const STATUS_MAP = {
+      'G': 'Good',
+      'M': 'Missing',
+      'MF': 'Malfunction',
+      'D': 'Damage',
+      'L': 'Leaking'
+    };
+
+    function showFeedbackModal(title, message, theme = 'warning', icon = '⚠️') {
+      const modal = document.getElementById('feedbackModal');
+      const titleElem = document.getElementById('feedbackTitle');
+      const msgElem = document.getElementById('feedbackMessage');
+      const btnElem = document.getElementById('feedbackBtn');
+      const iconElem = document.getElementById('feedbackIcon');
+
+      titleElem.innerText = title;
+      msgElem.innerText = message;
+      iconElem.innerText = icon;
+
+      titleElem.className = `modal-title ${theme}`;
+      btnElem.className = `btn-modal-confirm ${theme}`;
+
+      modal.classList.remove('hidden');
+    }
+
+    function closeFeedbackModal() {
+      document.getElementById('feedbackModal').classList.add('hidden');
+    }
+
+    function getCleanItemTitle(rawTitle) {
+      if (!rawTitle) return "";
+      let clean = rawTitle.replace(/^\d+\.\s*/, '').trim();
+      
+      if (clean.includes("Aircond")) return "Aircond";
+      if (clean.includes("Warning Triangle")) return "Warning Triangle";
+      if (clean.includes("All Gauge")) return "All Gauge";
+      if (clean.includes("RFID")) return "RFID";
+      if (clean.includes("Driver's seat")) return "Driver's seat";
+      
+      return clean;
+    }
+
+    function checkSession() {
+      const activeSession = sessionStorage.getItem('userSession');
+      if (activeSession) {
+        currentUser = JSON.parse(activeSession);
+      } else {
+        currentUser = {
+          COMPANY_ID: "T5218",
+          NAME: "NOFIJUIDI BIN JUMRI",
+          COMPANY: "SPTS",
+          GROUP: "OPERATIONS"
+        };
+      }
+
+      const name = getPropValue(currentUser, ['NAME', 'Title', 'title', 'name'], 'USER');
+      const company = getPropValue(currentUser, ['COMPANY', 'Company', 'company'], 'SPTS');
+      const id = getPropValue(currentUser, ['COMPANY_ID', 'company_id', 'Company_ID', 'ID', 'id', 'Username'], 'N/A');
+
+      document.getElementById('userCompanyTag').innerText = company;
+      document.getElementById('userDetailTag').innerText = `${id} | ${name}`;
+    }
+
+    function getPropValue(obj, keys, defaultValue = 'N/A') {
+      if (!obj) return defaultValue;
+      for (const k of keys) {
+        if (obj[k] !== undefined && obj[k] !== null && String(obj[k]).trim() !== '') return obj[k];
+      }
+      return defaultValue;
+    }
+
+    function updateLiveClock() {
+      const now = new Date();
+      const dd = String(now.getDate()).padStart(2, '0');
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const yyyy = now.getFullYear();
+
+      const hh = String(now.getHours()).padStart(2, '0');
+      const min = String(now.getMinutes()).padStart(2, '0');
+      const ss = String(now.getSeconds()).padStart(2, '0');
+
+      document.getElementById('liveDateStr').innerText = `${dd}/${mm}/${yyyy}`;
+      document.getElementById('liveTimeStr').innerText = `${hh}:${min}`;
+      document.getElementById('liveSecStr').innerText = `${ss}s`;
+
+      const hour = now.getHours();
+      const shiftTag = document.getElementById('shiftNameTag');
+      if (hour >= 8 && hour < 20) {
+        shiftTag.innerText = "DAY SHIFT";
+        shiftTag.style.backgroundColor = "#ffd100";
+        shiftTag.style.color = "#000000";
+      } else {
+        shiftTag.innerText = "NIGHT SHIFT";
+        shiftTag.style.backgroundColor = "#0284c7";
+        shiftTag.style.color = "#ffffff";
+      }
+    }
+
+    async function loadEquipmentDatabase() {
+      try {
+        const response = await fetch(`../data.json?v=${Date.now()}`);
+        if (response.ok) {
+          const data = await response.json();
+          if (data && data.EQUIPMENT_DATABASE) {
+            equipmentDb = data.EQUIPMENT_DATABASE;
+          } else {
+            equipmentDb = DEFAULT_EQUIPMENT_DATABASE;
+          }
+        } else {
+          equipmentDb = DEFAULT_EQUIPMENT_DATABASE;
+        }
+      } catch (err) {
+        console.warn("Using default internal database:", err);
+        equipmentDb = DEFAULT_EQUIPMENT_DATABASE;
+      }
+
+      // Explicit override for CONVEYOR array
+      equipmentDb["CONVEYOR"] = ["BC01", "BC02", "BC03", "BC04", "PC01", "TP01", "TP02", "TP03", "DUH"];
+      
+      populateTypeOptions();
+    }
+
+    function populateTypeOptions() {
+      const typeSelect = document.getElementById('equipmentTypeSelect');
+      typeSelect.innerHTML = '<option value="">Select type...</option>';
+
+      Object.keys(equipmentDb).forEach(type => {
+        const opt = document.createElement('option');
+        opt.value = type;
+        opt.textContent = type;
+        typeSelect.appendChild(opt);
+      });
+    }
+
+    function updateFieldsVisibility(type, num) {
+      const chockRow = document.getElementById('chockGridRow');
+      const meterRow = document.getElementById('meterGridRow');
+      const odoGroup = document.getElementById('odoGroup');
+      const hourGroup = document.getElementById('hourGroup');
+
+      // Reset inputs whenever equipment changes
+      document.getElementById('chockSelect').value = '';
+      document.getElementById('odoMeterInput').value = '';
+      document.getElementById('hourMeterInput').value = '';
+
+      const uppercaseType = String(type).trim().toUpperCase();
+
+      if (!type || !num) {
+        chockRow.classList.add('hidden');
+        meterRow.classList.add('hidden');
+        return;
+      }
+
+      const isFullTireEquip = (uppercaseType === "PM" || uppercaseType === "TIPPER" || uppercaseType === "TT");
+      const isHourOnlyEquip = ["FORKLIFT", "ECH", "CRS", "SHOVEL"].includes(uppercaseType);
+
+      if (isFullTireEquip) {
+        chockRow.classList.remove('hidden');
+        meterRow.classList.remove('hidden');
+        odoGroup.classList.remove('hidden');
+        hourGroup.classList.remove('hidden');
+        odoGroup.style.gridColumn = "span 1";
+        hourGroup.style.gridColumn = "span 1";
+      } else if (isHourOnlyEquip) {
+        chockRow.classList.add('hidden');
+        meterRow.classList.remove('hidden');
+        odoGroup.classList.add('hidden');
+        hourGroup.classList.remove('hidden');
+        hourGroup.style.gridColumn = "span 2";
+      } else {
+        chockRow.classList.add('hidden');
+        meterRow.classList.add('hidden');
+      }
+    }
+
+    function handleTypeChange(type) {
+      selectedType = type;
+      const numSelect = document.getElementById('equipmentNumSelect');
+
+      numSelect.innerHTML = '<option value="">Select number...</option>';
+
+      if (type && equipmentDb[type]) {
+        equipmentDb[type].forEach(num => {
+          const opt = document.createElement('option');
+          opt.value = num;
+          opt.textContent = num;
+          numSelect.appendChild(opt);
+        });
+      }
+      
+      updateFieldsVisibility(type, "");
+      handleNumChange("");
+    }
+
+    function handleNumChange(num) {
+      selectedNum = num;
+      updateFieldsVisibility(selectedType, num);
+
+      if (selectedType && selectedNum) {
+        renderChecklistUI(selectedType, selectedNum);
+      } else {
+        document.getElementById('checklistContainer').innerHTML = '';
+      }
+    }
+
+    function isP1ToP23(eqNum) {
+      if (!eqNum) return false;
+      const match = String(eqNum).trim().toUpperCase().match(/^P0*(\d+)$/);
+      if (match) {
+        const val = parseInt(match[1], 10);
+        return val >= 1 && val <= 23;
+      }
+      return false;
+    }
+
+    function isTrailerT19ToT48(eqNum) {
+      if (!eqNum) return false;
+      const match = String(eqNum).trim().toUpperCase().match(/^T0*(\d+)$/);
+      if (match) {
+        const val = parseInt(match[1], 10);
+        return val >= 19 && val <= 48;
+      }
+      return false;
+    }
+
+    function toggleSection(headerElem) {
+      const card = headerElem.closest('.section-card');
+      if (card) {
+        card.classList.toggle('collapsed');
+      }
+    }
+
+    function renderChecklistUI(type, num) {
+      const container = document.getElementById('checklistContainer');
+      checklistStateReset();
+
+      const uppercaseType = String(type).trim().toUpperCase();
+      const uppercaseNum = String(num).trim().toUpperCase();
+      let sections = null;
+
+      const isConveyor = uppercaseType.includes("CONVEYOR");
+      const isTrailer = uppercaseType.includes("TRAILER");
+      const isBulkEquip = ["SHIPLOADER", "RECLAIMER", "STACKER"].includes(uppercaseType);
+      const isNoDieselEquip = isConveyor || isTrailer || isBulkEquip || uppercaseType === "QC" || uppercaseType === "RTG" || uppercaseType.includes("QUAY");
+
+      if (isConveyor) {
+        if (uppercaseNum === "BC01") sections = CONVEYOR_SCHEMAS["BC01"];
+        else if (uppercaseNum === "BC02") sections = CONVEYOR_SCHEMAS["BC02"];
+        else if (uppercaseNum === "BC03") sections = CONVEYOR_SCHEMAS["BC03"];
+        else if (uppercaseNum === "BC04") sections = CONVEYOR_SCHEMAS["BC04"];
+        else if (uppercaseNum === "PC01") sections = CONVEYOR_SCHEMAS["PC01"];
+        else if (uppercaseNum === "TP01" || uppercaseNum === "TP1") sections = CONVEYOR_SCHEMAS["TP01"];
+        else if (uppercaseNum === "TP02" || uppercaseNum === "TP2" || uppercaseNum === "TP03" || uppercaseNum === "TP3") sections = CONVEYOR_SCHEMAS["TP_HEAVY"];
+        else if (uppercaseNum === "DUH") sections = CONVEYOR_SCHEMAS["DUH"];
+        else sections = CONVEYOR_SCHEMAS["BC01"];
+      } else if (isTrailer) {
+        const trailerItems = [
+          "Landing Legs",
+          "Mud Flap / Penghadang lumpur",
+          "Lampu Belakang Trailer",
+          "Tyre / Tayar"
+        ];
+        if (isTrailerT19ToT48(uppercaseNum)) {
+          trailerItems.push("Twist Lock");
+        }
+        sections = [
+          {
+            sectionTitle: "TRAILER CHECKLIST",
+            items: trailerItems
+          }
+        ];
+      } else {
+        if (uppercaseType.includes("PM")) sections = EQUIPMENT_SECTIONS_DATA["PM"];
+        else if (uppercaseType.includes("FORKLIFT")) sections = EQUIPMENT_SECTIONS_DATA["FORKLIFT"];
+        else if (uppercaseType.includes("TIPPER") || uppercaseType.includes("TT")) sections = EQUIPMENT_SECTIONS_DATA["TIPPER"];
+        else if (uppercaseType === "RTG") sections = EQUIPMENT_SECTIONS_DATA["RTG"];
+        else if (uppercaseType === "QC" || uppercaseType.includes("QUAY") || uppercaseType.includes("CRANE")) sections = EQUIPMENT_SECTIONS_DATA["QC"];
+        else if (uppercaseType.includes("STACKER")) sections = EQUIPMENT_SECTIONS_DATA["STACKER"];
+        else if (uppercaseType.includes("RECLAIMER")) sections = EQUIPMENT_SECTIONS_DATA["RECLAIMER"];
+        else if (uppercaseType.includes("SHIPLOADER")) sections = EQUIPMENT_SECTIONS_DATA["SHIPLOADER"];
+        else sections = EQUIPMENT_SECTIONS_DATA[type] || EQUIPMENT_SECTIONS_DATA[uppercaseType];
+      }
+
+      if (!sections || !Array.isArray(sections)) {
+        sections = [
+          {
+            sectionTitle: "GENERAL CHECK",
+            items: [
+              "Aircond / Penghawa Dingin",
+              "Warning Triangle / SegiTiga Amaran",
+              "All Gauge / Panel Meter",
+              "Driver's seat / Kerusi Pemandu",
+              "Steering Wheel",
+              "Horn",
+              "Wiper",
+              "Brake"
+            ]
+          }
+        ];
+      }
+
+      const showRfid = (uppercaseType.includes("PM") && isP1ToP23(num));
+      const hideWarningTriangle = ["RTG", "CRS", "ECH"].includes(uppercaseType);
+      const hasSpillageBin = isConveyor && (uppercaseNum === "BC02" || uppercaseNum === "BC03");
+      let globalIndex = 0;
+
+      let html = '';
+
+      if (!isNoDieselEquip) {
+        html += `
+          <!-- Diesel Level Section -->
+          <div class="diesel-box">
+            <div class="diesel-title">⛽ DIESEL LEVEL / PARAS DIESEL</div>
+            <div class="diesel-options">
+              <div class="diesel-btn" onclick="setDiesel(this, 'QUARTER')">QUARTER</div>
+              <div class="diesel-btn" onclick="setDiesel(this, 'HALF')">HALF</div>
+              <div class="diesel-btn" onclick="setDiesel(this, 'THREE-QUARTER')">THREE-QUARTER</div>
+              <div class="diesel-btn" onclick="setDiesel(this, 'FULL')">FULL</div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (hasSpillageBin) {
+        html += `
+          <!-- Spillage Bin Section -->
+          <div class="diesel-box">
+            <div class="diesel-title">🗑️ SPILLAGE BIN LEVEL</div>
+            <div class="spillage-options">
+              <div class="diesel-btn active" onclick="setSpillageBin(this, 'Empty')">Empty</div>
+              <div class="diesel-btn" onclick="setSpillageBin(this, '1/4')">1/4</div>
+              <div class="diesel-btn" onclick="setSpillageBin(this, 'Half')">Half</div>
+              <div class="diesel-btn" onclick="setSpillageBin(this, '3/4')">3/4</div>
+              <div class="diesel-btn" onclick="setSpillageBin(this, 'Full')">Full</div>
+            </div>
+          </div>
+        `;
+      }
+
+      html += `
+        <!-- Legend Bar - Wrapped Stacked Layout -->
+        <div class="legend-bar">
+          <span class="legend-title">LEGEND:</span>
+          <div class="legend-items-container">
+            <div class="legend-item"><span class="badge-icon bg-g">✔</span> Good</div>
+            <div class="legend-item"><span class="badge-icon bg-m">✗</span> Missing</div>
+            <div class="legend-item"><span class="badge-icon bg-mf">MF</span> Malfunc</div>
+            <div class="legend-item"><span class="badge-icon bg-d">D</span> Damage</div>
+            <div class="legend-item"><span class="badge-icon bg-l">L</span> Leaking</div>
+          </div>
+        </div>
+      `;
+
+      sections.forEach((sec, secIdx) => {
+        const filteredItems = (sec.items || []).filter(item => {
+          if (item.includes("RFID")) return showRfid;
+          if (hideWarningTriangle && item.includes("Warning Triangle")) return false;
+          return true;
+        });
+
+        html += `
+          <div class="section-card">
+            <div class="section-header" onclick="toggleSection(this)">
+              <span>${secIdx + 1}. ${sec.sectionTitle} (${filteredItems.length} ITEMS)</span>
+              <span class="accordion-icon">▼</span>
+            </div>
+            <div class="section-body">
+        `;
+
+        filteredItems.forEach((item, itemIdx) => {
+          const itemKey = `item_${globalIndex}`;
+          checklistItemStates[itemKey] = { itemTitle: item, status: null, remark: '' };
+
+          html += `
+            <div class="item-row">
+              <div class="item-header-line">
+                <span class="item-title-text">${itemIdx + 1}. ${item}</span>
+                <div class="status-btn-group">
+                  <button class="btn-status" onclick="setItemStatus('${itemKey}', 'G', this)">✔</button>
+                  <button class="btn-status" onclick="setItemStatus('${itemKey}', 'M', this)">✗</button>
+                  <button class="btn-status" onclick="setItemStatus('${itemKey}', 'MF', this)">MF</button>
+                  <button class="btn-status" onclick="setItemStatus('${itemKey}', 'D', this)">D</button>
+                  <button class="btn-status" onclick="setItemStatus('${itemKey}', 'L', this)">L</button>
+                </div>
+              </div>
+              <input type="text" class="remark-input" placeholder="Add remark if defect..." oninput="setItemRemark('${itemKey}', this.value)" />
+            </div>
+          `;
+          globalIndex++;
+        });
+
+        html += `
+            </div>
+          </div>
+        `;
+      });
+
+      container.innerHTML = html;
+    }
+
+    function checklistStateReset() {
+      checklistItemStates = {};
+      selectedDiesel = null;
+      selectedSpillageBin = "Empty";
+    }
+
+    function setDiesel(btn, level) {
+      selectedDiesel = level;
+      document.querySelectorAll('.diesel-options .diesel-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+
+    function setSpillageBin(btn, level) {
+      selectedSpillageBin = level;
+      document.querySelectorAll('.spillage-options .diesel-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+
+    function setItemStatus(key, status, btn) {
+      if (checklistItemStates[key]) {
+        checklistItemStates[key].status = status;
+      }
+
+      const parentGroup = btn.parentElement;
+      parentGroup.querySelectorAll('.btn-status').forEach(b => {
+        b.className = 'btn-status';
+      });
+
+      btn.classList.add(`selected-${status.toLowerCase()}`);
+    }
+
+    function setItemRemark(key, val) {
+      if (checklistItemStates[key]) {
+        checklistItemStates[key].remark = val.trim();
+      }
+    }
+
+    function openConfirmationModal() {
+      const type = document.getElementById('equipmentTypeSelect').value;
+      const num = document.getElementById('equipmentNumSelect').value;
+      const chockVal = document.getElementById('chockSelect').value;
+      const odoVal = document.getElementById('odoMeterInput').value.trim();
+      const hourVal = document.getElementById('hourMeterInput').value.trim();
+
+      const uppercaseType = String(type).trim().toUpperCase();
+      const isConveyor = uppercaseType.includes("CONVEYOR");
+      const isTrailer = uppercaseType.includes("TRAILER");
+      const isBulkEquip = ["SHIPLOADER", "RECLAIMER", "STACKER"].includes(uppercaseType);
+      const isNoDieselEquip = isConveyor || isTrailer || isBulkEquip || uppercaseType === "QC" || uppercaseType === "RTG" || uppercaseType.includes("QUAY");
+      const isFullTireEquip = (uppercaseType === "PM" || uppercaseType === "TIPPER" || uppercaseType === "TT");
+      const isHourOnlyEquip = ["FORKLIFT", "ECH", "CRS", "SHOVEL"].includes(uppercaseType);
+
+      if (!type || !num) {
+        showFeedbackModal('Unsuccessful', 'Please select both Equipment Type and Equipment Number before submitting.', 'warning', '⚠️');
+        return;
+      }
+
+      if (isFullTireEquip) {
+        if (chockVal === "") {
+          showFeedbackModal('Unsuccessful', 'Please select a Chock Quantity (0, 1, or 2).', 'warning', '⚠️');
+          return;
+        }
+        if (!odoVal || !hourVal) {
+          showFeedbackModal('Unsuccessful', 'Please enter both ODO Meter (KM) and Hour Meter (HRS) values.', 'warning', '⚠️');
+          return;
+        }
+      } else if (isHourOnlyEquip) {
+        if (!hourVal) {
+          showFeedbackModal('Unsuccessful', 'Please enter the Hour Meter (HRS) value.', 'warning', '⚠️');
+          return;
+        }
+      }
+
+      if (!isNoDieselEquip && !selectedDiesel) {
+        showFeedbackModal('Unsuccessful', 'Please select the Diesel Level (QUARTER, HALF, THREE-QUARTER, or FULL).', 'warning', '⚠️');
+        return;
+      }
+
+      const unselectedCount = Object.values(checklistItemStates).filter(st => st.status === null).length;
+      if (unselectedCount > 0) {
+        showFeedbackModal('Unsuccessful', `Please select a status (✔, ✗, MF, D, or L) for all ${unselectedCount} remaining item(s).`, 'warning', '⚠️');
+        return;
+      }
+
+      document.getElementById('modalEqText').innerText = `${type} - ${num}`;
+      document.getElementById('declarationModal').classList.remove('hidden');
+    }
+
+    function closeConfirmationModal() {
+      document.getElementById('declarationModal').classList.add('hidden');
+    }
+
+    async function executeSubmission() {
+      const type = document.getElementById('equipmentTypeSelect').value;
+      const num = document.getElementById('equipmentNumSelect').value;
+      const chockVal = document.getElementById('chockSelect').value;
+      const odoVal = document.getElementById('odoMeterInput').value.trim();
+      const hourVal = document.getElementById('hourMeterInput').value.trim();
+      const btnConfirm = document.getElementById('btnConfirmSubmit');
+
+      const uppercaseType = String(type).trim().toUpperCase();
+      const uppercaseNum = String(num).trim().toUpperCase();
+      const isConveyor = uppercaseType.includes("CONVEYOR");
+      const isTrailer = uppercaseType.includes("TRAILER");
+      const isBulkEquip = ["SHIPLOADER", "RECLAIMER", "STACKER"].includes(uppercaseType);
+      const isNoDieselEquip = isConveyor || isTrailer || isBulkEquip || uppercaseType === "QC" || uppercaseType === "RTG" || uppercaseType.includes("QUAY");
+      const isFullTireEquip = (uppercaseType === "PM" || uppercaseType === "TIPPER" || uppercaseType === "TT");
+      const isHourOnlyEquip = ["FORKLIFT", "ECH", "CRS", "SHOVEL"].includes(uppercaseType);
+      const hasSpillageBin = isConveyor && (uppercaseNum === "BC02" || uppercaseNum === "BC03");
+
+      btnConfirm.disabled = true;
+      btnConfirm.innerText = "Submitting...";
+
+      const defectResults = [];
+      let hasDefects = false;
+
+      Object.values(checklistItemStates).forEach(st => {
+        if (st.status !== 'G') {
+          hasDefects = true;
+          const cleanTitle = getCleanItemTitle(st.itemTitle);
+          const statusText = STATUS_MAP[st.status] || st.status;
+          const remarkText = st.remark ? `, ${st.remark}` : '';
+          defectResults.push(`${cleanTitle} - ${statusText}${remarkText}`);
+        }
+      });
+
+      if (hasSpillageBin && selectedSpillageBin !== "Empty") {
+        defectResults.push(`Spillage Bin - ${selectedSpillageBin}`);
+      }
+
+      const areaString = defectResults.length > 0 ? defectResults.join(' | ') : "All is Good";
+
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      const day = String(now.getDate()).padStart(2, '0');
+      const hours = String(now.getHours()).padStart(2, '0');
+      const minutes = String(now.getMinutes()).padStart(2, '0');
+      const seconds = String(now.getSeconds()).padStart(2, '0');
+
+      const isoDateTimeString = `${year}-${month}-${day}T${hours}:${minutes}:${seconds}`;
+
+      const currentShift = document.getElementById('shiftNameTag').innerText;
+
+      const payload = {
+        date: isoDateTimeString,
+        shift: currentShift,
+        COMPANY_ID: getPropValue(currentUser, ['COMPANY_ID', 'company_id', 'Company_ID', 'ID', 'id', 'Username'], ''),
+        Title: getPropValue(currentUser, ['NAME', 'Title', 'title', 'name'], ''),
+        company: getPropValue(currentUser, ['COMPANY', 'Company', 'company'], 'SPTS'),
+        group: getPropValue(currentUser, ['GROUP', 'Group', 'group'], ''),
+        equipment: type,
+        equipnum: num,
+        chock: isFullTireEquip ? chockVal : "N/A",
+        odometer: isFullTireEquip ? odoVal : "N/A",
+        hourmeter: (isFullTireEquip || isHourOnlyEquip) ? hourVal : "N/A",
+        fuel: isNoDieselEquip ? (hasSpillageBin ? `Bin: ${selectedSpillageBin}` : "N/A") : selectedDiesel,
+        area: areaString,
+        declaration: defectResults.length > 0 ? "Reported with Defects" : "Declared All OK"
+      };
+
+      try {
+        const response = await fetch(INSPECTION_SUBMIT_FLOW_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        if (response.ok) {
+          closeConfirmationModal();
+          document.getElementById('successModal').classList.remove('hidden');
+        } else {
+          closeConfirmationModal();
+          showFeedbackModal('Submission Failed', 'Failed to submit inspection checklist. Please try again.', 'danger', '❌');
+        }
+      } catch (err) {
+        console.error("Submission Error:", err);
+        closeConfirmationModal();
+        showFeedbackModal('Submission Failed', 'Network error submitting checklist. Please check your internet connection.', 'danger', '❌');
+      } finally {
+        btnConfirm.disabled = false;
+        btnConfirm.innerText = "Confirm";
+      }
+    }
+
+    function goHome() {
+      if (window.history.length > 1) {
+        window.history.back();
+      } else {
+        window.location.href = "https://sptsops.github.io/PORTAL/";
+      }
+    }
+
+    document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    window.addEventListener('DOMContentLoaded', () => {
+      checkSession();
+      updateLiveClock();
+      setInterval(updateLiveClock, 1000);
+      loadEquipmentDatabase();
+    });
   </script>
+
+  <!-- Global Full-Screen Trigger -->
+  <script src="../js/fullscreen-global.js"></script>
 </body>
 </html>
