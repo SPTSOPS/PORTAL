@@ -451,6 +451,7 @@
   <script>
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
+    const PORTAL_HOME_URL = "https://sptsops.github.io/PORTAL/";
     const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxP5hpOLd4u9PdCTyaOvKaM6zrqdJFuuwRFpoIAa-oULv50SFGDnFc6zsr4Qqsu6jmP/exec";
 
     let pdfDoc = null;
@@ -467,7 +468,6 @@
     let searchMatches = [];
     let currentMatchIdx = -1;
 
-    // Sync exact dynamic viewport height on mobile browsers
     function updateViewportHeight() {
       const vh = window.innerHeight * 0.01;
       document.documentElement.style.setProperty('--vh', `${vh}px`);
@@ -475,9 +475,6 @@
     updateViewportHeight();
     window.addEventListener('resize', updateViewportHeight);
 
-    // =========================================================================
-    // PRECISION VIEWPORT MATRIX STATE (0,0 Top-Left Origin)
-    // =========================================================================
     const viewState = {
       scale: 1,
       tx: 0,
@@ -558,9 +555,6 @@
       applyTransform(animate);
     }
 
-    // =========================================================================
-    // NATIVE 1-FINGER PAN + 2-FINGER ANCHORED PINCH CONTROLLER
-    // =========================================================================
     function initTouchAndMouseGestures() {
       const box = document.getElementById('pdfCardBox');
       let mode = 'none';
@@ -714,18 +708,15 @@
       }, { passive: false });
     }
 
-    // =========================================================================
-    // DATA FETCH & CACHING
-    // =========================================================================
     function checkSession() {
       const activeSession = sessionStorage.getItem('userSession');
       if (!activeSession) {
-        window.location.href = '../index.html';
+        window.location.href = PORTAL_HOME_URL;
       }
     }
 
     function goHome() {
-  window.location.href = "https://sptsops.github.io/PORTAL/";
+      window.location.href = PORTAL_HOME_URL;
     }
 
     function getDateParams() {
@@ -835,9 +826,6 @@
       placeholder.classList.remove('hidden');
     }
 
-    // =========================================================================
-    // PDF RENDERING & ROTATION
-    // =========================================================================
     async function renderPdfDocument(base64Data) {
       const target = document.getElementById('panzoomTarget');
       const placeholder = document.getElementById('pdfPlaceholder');
@@ -971,9 +959,24 @@
       document.getElementById('pageBadge').innerText = `Page ${closestPage} / ${pageRecords.length}`;
     }
 
-    // =========================================================================
-    // NAME / STAFF ID SEARCH (INDIVIDUAL TOKENS + ROW GROUPING) & 4.5X AUTO-ZOOM
-    // =========================================================================
+    function pushCluster(cluster, pageNum) {
+      if (!cluster || cluster.length <= 1) return;
+      const str = cluster.map(c => c.str).join(' ');
+      const minX = Math.min(...cluster.map(c => c.x));
+      const minY = Math.min(...cluster.map(c => c.y));
+      const maxX = Math.max(...cluster.map(c => c.x + c.width));
+      const maxY = Math.max(...cluster.map(c => c.y + c.height));
+      indexedTextItems.push({
+        pageNum,
+        str,
+        normStr: str.toLowerCase().replace(/\s+/g, ' '),
+        x: minX,
+        y: minY,
+        width: maxX - minX,
+        height: maxY - minY
+      });
+    }
+
     async function indexPageText(page, pageNum, viewport) {
       try {
         const textContent = await page.getTextContent();
@@ -1001,7 +1004,6 @@
           indexedTextItems.push(entry);
         }
 
-        // Group adjacent text fragments on the same horizontal row so split names/IDs also match
         rawItems.sort((a, b) => (a.y - b.y) || (a.x - b.x));
         const rows = [];
         for (const item of rawItems) {
@@ -1015,7 +1017,6 @@
 
         for (const row of rows) {
           row.items.sort((a, b) => a.x - b.x);
-          // Merge adjacent tokens within close horizontal proximity (e.g., inside the same cell)
           let cluster = [row.items[0]];
           for (let i = 1; i < row.items.length; i++) {
             const prev = cluster[cluster.length - 1];
@@ -1030,198 +1031,10 @@
           }
           pushCluster(cluster, pageNum);
         }
-      } catch (e) {
-        console.warn("Text index error on page", pageNum, e);
+      } catch (err) {
+        console.warn('Text indexing error:', err);
       }
     }
-
-    function pushCluster(cluster, pageNum) {
-      if (!cluster || cluster.length <= 1) return;
-      const combinedStr = cluster.map(c => c.str).join(' ').replace(/\s+/g, ' ').trim();
-      const minX = Math.min(...cluster.map(c => c.x));
-      const minY = Math.min(...cluster.map(c => c.y));
-      const maxX = Math.max(...cluster.map(c => c.x + c.width));
-      const maxY = Math.max(...cluster.map(c => c.y + c.height));
-
-      indexedTextItems.push({
-        pageNum,
-        str: combinedStr,
-        normStr: combinedStr.toLowerCase(),
-        x: minX,
-        y: minY,
-        width: maxX - minX,
-        height: maxY - minY,
-        isMerged: true
-      });
-    }
-
-    function handleSearchInput() {
-      const query = document.getElementById('searchInput').value.trim().toLowerCase().replace(/\s+/g, ' ');
-      const countEl = document.getElementById('searchCount');
-      const prevBtn = document.getElementById('prevMatchBtn');
-      const nextBtn = document.getElementById('nextMatchBtn');
-      const clearBtn = document.getElementById('clearSearchBtn');
-
-      pageRecords.forEach(r => r.highlightLayer.innerHTML = '');
-      searchMatches = [];
-      currentMatchIdx = -1;
-
-      if (!query) {
-        countEl.classList.add('hidden');
-        prevBtn.classList.add('hidden');
-        nextBtn.classList.add('hidden');
-        clearBtn.classList.add('hidden');
-        return;
-      }
-
-      clearBtn.classList.remove('hidden');
-
-      // Prefer exact single-token matches first; use merged cell clusters when query spans split tokens
-      const singleMatches = indexedTextItems.filter(item => !item.isMerged && item.normStr.includes(query));
-      const candidateItems = singleMatches.length > 0
-        ? singleMatches
-        : indexedTextItems.filter(item => item.isMerged && item.normStr.includes(query));
-
-      for (const item of candidateItems) {
-        const rec = pageRecords[item.pageNum - 1];
-        if (!rec) continue;
-
-        const box = document.createElement('div');
-        box.className = 'search-highlight-box';
-        box.style.left = `${item.x - 4}px`;
-        box.style.top = `${item.y - 2}px`;
-        box.style.width = `${item.width + 8}px`;
-        box.style.height = `${item.height + 4}px`;
-
-        rec.highlightLayer.appendChild(box);
-        searchMatches.push({ item, box, rec });
-      }
-
-      countEl.classList.remove('hidden');
-      if (searchMatches.length === 0) {
-        countEl.innerText = '0/0';
-        prevBtn.classList.add('hidden');
-        nextBtn.classList.add('hidden');
-      } else {
-        prevBtn.classList.remove('hidden');
-        nextBtn.classList.remove('hidden');
-        focusSearchMatch(0);
-      }
-    }
-
-    function focusSearchMatch(index) {
-      if (!searchMatches.length) return;
-
-      searchMatches.forEach(m => m.box.classList.remove('active-match'));
-      currentMatchIdx = (index + searchMatches.length) % searchMatches.length;
-
-      const match = searchMatches[currentMatchIdx];
-      match.box.classList.add('active-match');
-      document.getElementById('searchCount').innerText = `${currentMatchIdx + 1}/${searchMatches.length}`;
-
-      const box = document.getElementById('pdfCardBox');
-      const boxW = box.clientWidth;
-      const usableH = box.clientHeight - 52;
-
-      const targetScale = Math.min(Math.max(fitScale * 4.5, 1.35), viewState.maxScale);
-
-      const matchPdfX = match.rec.wrapper.offsetLeft + match.item.x + (match.item.width / 2);
-      const matchPdfY = match.rec.wrapper.offsetTop + match.item.y + (match.item.height / 2);
-
-      viewState.scale = targetScale;
-      viewState.tx = (boxW / 2) - (matchPdfX * targetScale);
-      viewState.ty = (usableH / 2) - (matchPdfY * targetScale);
-
-      applyTransform(true);
-    }
-
-    function nextSearchMatch() {
-      if (searchMatches.length) focusSearchMatch(currentMatchIdx + 1);
-    }
-
-    function prevSearchMatch() {
-      if (searchMatches.length) focusSearchMatch(currentMatchIdx - 1);
-    }
-
-    function clearSearch() {
-      const input = document.getElementById('searchInput');
-      input.value = '';
-      handleSearchInput();
-    }
-
-    // =========================================================================
-    // TOOLBAR BUTTON ACTIONS
-    // =========================================================================
-    function getViewportCenterClient() {
-      const rect = document.getElementById('pdfCardBox').getBoundingClientRect();
-      return { x: rect.left + rect.width / 2, y: rect.top + (rect.height - 52) / 2 };
-    }
-
-    function zoomOriginalSize() {
-      const c = getViewportCenterClient();
-      zoomAtClientPoint(1.0, c.x, c.y, true);
-    }
-
-    async function toggleLandscape() {
-      if (!pdfDoc) return;
-      isLandscape = !isLandscape;
-      const target = document.getElementById('panzoomTarget');
-      const containerBox = document.getElementById('pdfCardBox');
-
-      await buildPages(isLandscape ? 90 : 0);
-      viewState.contentW = target.scrollWidth;
-      viewState.contentH = target.scrollHeight;
-
-      const firstPageWidth = pageRecords[0]?.baseWidth || 1000;
-      fitScale = Math.min((containerBox.clientWidth - 20) / firstPageWidth, 1);
-      viewState.minScale = fitScale * 0.85;
-      viewState.scale = fitScale;
-      viewState.tx = 0;
-      viewState.ty = 8;
-
-      applyTransform(false);
-      if (document.getElementById('searchInput').value.trim()) {
-        handleSearchInput();
-      }
-    }
-
-    function zoomIn() {
-      const c = getViewportCenterClient();
-      zoomAtClientPoint(viewState.scale * 1.35, c.x, c.y, true);
-    }
-
-    function zoomOut() {
-      const c = getViewportCenterClient();
-      zoomAtClientPoint(viewState.scale * 0.74, c.x, c.y, true);
-    }
-
-    function resetZoom() {
-      viewState.scale = fitScale;
-      viewState.tx = 0;
-      viewState.ty = 8;
-      applyTransform(true);
-    }
-
-    window.addEventListener('orientationchange', () => {
-      setTimeout(() => {
-        updateViewportHeight();
-        if (!pageRecords.length) return;
-        const containerBox = document.getElementById('pdfCardBox');
-        fitScale = Math.min((containerBox.clientWidth - 20) / pageRecords[0].baseWidth, 1);
-        viewState.minScale = fitScale * 0.85;
-        resetZoom();
-      }, 250);
-    });
-
-    document.addEventListener('contextmenu', (e) => e.preventDefault());
-
-    window.addEventListener('DOMContentLoaded', () => {
-      checkSession();
-      initTouchAndMouseGestures();
-      fetchTodayBookings();
-    });
   </script>
-
-  <script src="../js/fullscreen-global.js"></script>
 </body>
 </html>
