@@ -95,6 +95,7 @@
       justify-content: space-between;
       margin-bottom: 10px;
       flex-shrink: 0;
+      gap: 6px;
     }
 
     .btn-home-icon {
@@ -109,15 +110,43 @@
       font-size: 18px;
       cursor: pointer;
       color: #002060;
+      flex-shrink: 0;
     }
 
     .historical-header-title {
       flex: 1;
       text-align: center;
       color: #002060;
-      font-size: 18px;
+      font-size: 16px;
       font-weight: 800;
-      padding: 0 8px;
+      padding: 0 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .top-right-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .btn-reset-filter {
+      height: 38px;
+      padding: 0 10px;
+      background-color: #eff6ff;
+      border: 1.5px solid #0078D4;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #005a9e;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-reset-filter:active {
+      background-color: #dbeafe;
     }
 
     .top-right-app-icon {
@@ -128,11 +157,11 @@
       border: 1px solid #cbd5e1;
     }
 
-    /* 4-Column Inputs Row */
-    .filter-grid-4col {
+    /* 5-Column Inputs Row */
+    .filter-grid-5col {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
       margin-bottom: 8px;
       flex-shrink: 0;
     }
@@ -140,10 +169,11 @@
     .filter-group {
       display: flex;
       flex-direction: column;
+      min-width: 0;
     }
 
     .filter-label {
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 800;
       color: #0078D4;
       margin-bottom: 3px;
@@ -155,8 +185,8 @@
 
     .filter-input {
       width: 100%;
-      padding: 6px 4px;
-      font-size: 12px;
+      padding: 6px 3px;
+      font-size: 11px;
       font-weight: 700;
       border: 1.5px solid #0078D4;
       border-radius: 6px;
@@ -291,25 +321,32 @@
       <div class="historical-top-nav">
         <div class="btn-home-icon" onclick="goHome()" title="Go to Home Page">🏠</div>
         <div class="historical-header-title">HISTORICAL RECORD</div>
-        <img src="../icon-192.png" alt="App Icon" class="top-right-app-icon" onerror="this.style.display='none'" />
+        <div class="top-right-controls">
+          <button type="button" class="btn-reset-filter" onclick="resetFilters()" title="Reset All Filters">Reset</button>
+          <img src="../icon-192.png" alt="App Icon" class="top-right-app-icon" onerror="this.style.display='none'" />
+        </div>
       </div>
 
-      <!-- 4 Filter Input Boxes -->
-      <div id="filterGrid" class="filter-grid-4col">
+      <!-- 5 Filter Input Boxes: Year, Company, Equipment, Number, Area -->
+      <div id="filterGrid" class="filter-grid-5col">
         <div class="filter-group">
           <label class="filter-label">Year</label>
           <input type="text" id="filterYear" class="filter-input" placeholder="Year" onfocus="setFilterMode('year')" oninput="applyFilters()" />
         </div>
         <div class="filter-group">
-          <label class="filter-label">Select Equipment</label>
+          <label class="filter-label">Company</label>
+          <input type="text" id="filterCompany" class="filter-input" placeholder="Company" onfocus="setFilterMode('company')" oninput="applyFilters()" />
+        </div>
+        <div class="filter-group">
+          <label class="filter-label">Equipment</label>
           <input type="text" id="filterEquipment" class="filter-input" placeholder="Equip" onfocus="setFilterMode('equipment')" oninput="applyFilters()" />
         </div>
         <div class="filter-group">
-          <label class="filter-label">Equipment Number</label>
+          <label class="filter-label">Equip No.</label>
           <input type="text" id="filterEquipNum" class="filter-input" placeholder="Number" onfocus="setFilterMode('number')" oninput="applyFilters()" />
         </div>
         <div class="filter-group">
-          <label class="filter-label">Area of Issues</label>
+          <label class="filter-label">Area</label>
           <input type="text" id="filterArea" class="filter-input" placeholder="Area" onfocus="setFilterMode('area')" oninput="applyFilters()" />
         </div>
       </div>
@@ -380,7 +417,7 @@
       if (window.history.length > 1) {
         window.history.back();
       } else {
-        window.location.href ="https://sptsops.github.io/PORTAL/";
+        window.location.href = '../index.html';
       }
     }
 
@@ -394,6 +431,16 @@
     function initDefaultYear() {
       const currentYear = new Date().getFullYear();
       document.getElementById('filterYear').value = currentYear;
+    }
+
+    function resetFilters() {
+      document.getElementById('filterYear').value = '';
+      document.getElementById('filterCompany').value = '';
+      document.getElementById('filterEquipment').value = '';
+      document.getElementById('filterEquipNum').value = '';
+      document.getElementById('filterArea').value = '';
+      activeFilterMode = null;
+      applyFilters();
     }
 
     // Direct String & UTC Serial Parsing prevents +8 hours browser timezone offset shift
@@ -538,6 +585,7 @@
       areaContainer.classList.remove('hidden');
       container.innerHTML = '';
 
+      const selectedCompany = document.getElementById('filterCompany').value.trim().toUpperCase();
       const selectedEq = document.getElementById('filterEquipment').value.trim().toUpperCase();
 
       if (activeFilterMode === 'year') {
@@ -552,8 +600,29 @@
           `<div class="pill-box ${yr === selectedYr ? 'selected' : ''}" onclick="selectPill('year', '${yr}')">${yr}</div>`
         ).join('');
 
+      } else if (activeFilterMode === 'company') {
+        const dataCompanies = rawInspectionLogs
+          .map(item => String(getPropValue(item, ['COMPANY', 'company'], '')).trim().toUpperCase())
+          .filter(c => c && c !== '-');
+        const defaultCompanies = ["SPTS"];
+        const uniqueCompanies = Array.from(new Set([...defaultCompanies, ...dataCompanies])).sort((a, b) => a.localeCompare(b));
+
+        if (uniqueCompanies.length === 0) {
+          container.innerHTML = `<div style="font-size: 11px; color: #64748b; font-style: italic;">No companies found</div>`;
+        } else {
+          container.innerHTML = uniqueCompanies.map(comp =>
+            `<div class="pill-box ${comp === selectedCompany ? 'selected' : ''}" onclick="selectPill('company', '${comp.replace(/'/g, "\\'")}')">${comp}</div>`
+          ).join('');
+        }
+
       } else if (activeFilterMode === 'equipment') {
-        const dataEqs = rawInspectionLogs.map(item => String(getPropValue(item, ['EQUIPMENT', 'equipment'], '')).toUpperCase()).filter(Boolean);
+        let eqPool = rawInspectionLogs;
+        if (selectedCompany) {
+          eqPool = eqPool.filter(row =>
+            String(getPropValue(row, ['COMPANY', 'company'], '')).trim().toUpperCase() === selectedCompany
+          );
+        }
+        const dataEqs = eqPool.map(item => String(getPropValue(item, ['EQUIPMENT', 'equipment'], '')).toUpperCase()).filter(Boolean);
         const defaultEqs = ["PM", "QC", "RTG", "ECH", "CRS", "FORKLIFT", "TRAILER", "TIPPER", "SHOVEL", "SHIPLOADER", "RECLAIMER", "STACKER", "CONVEYOR"];
         const uniqueEqs = Array.from(new Set([...defaultEqs, ...dataEqs]));
 
@@ -565,8 +634,13 @@
 
       } else if (activeFilterMode === 'number') {
         let poolLogs = rawInspectionLogs;
+        if (selectedCompany) {
+          poolLogs = poolLogs.filter(row =>
+            String(getPropValue(row, ['COMPANY', 'company'], '')).trim().toUpperCase() === selectedCompany
+          );
+        }
         if (selectedEq) {
-          poolLogs = rawInspectionLogs.filter(row => 
+          poolLogs = poolLogs.filter(row => 
             String(getPropValue(row, ['EQUIPMENT', 'equipment'], '')).toUpperCase() === selectedEq
           );
         }
@@ -584,8 +658,13 @@
 
       } else if (activeFilterMode === 'area') {
         let poolLogs = rawInspectionLogs;
+        if (selectedCompany) {
+          poolLogs = poolLogs.filter(row =>
+            String(getPropValue(row, ['COMPANY', 'company'], '')).trim().toUpperCase() === selectedCompany
+          );
+        }
         if (selectedEq) {
-          poolLogs = rawInspectionLogs.filter(row => 
+          poolLogs = poolLogs.filter(row => 
             String(getPropValue(row, ['EQUIPMENT', 'equipment'], '')).toUpperCase() === selectedEq
           );
         }
@@ -619,6 +698,9 @@
       if (type === 'year') {
         const field = document.getElementById('filterYear');
         field.value = field.value === val ? '' : val;
+      } else if (type === 'company') {
+        const field = document.getElementById('filterCompany');
+        field.value = field.value.toUpperCase() === val.toUpperCase() ? '' : val;
       } else if (type === 'equipment') {
         const field = document.getElementById('filterEquipment');
         const prev = field.value;
@@ -638,22 +720,25 @@
 
     function applyFilters() {
       const yrVal = document.getElementById('filterYear').value.trim().toLowerCase();
+      const compVal = document.getElementById('filterCompany').value.trim().toLowerCase();
       const eqVal = document.getElementById('filterEquipment').value.trim().toLowerCase();
       const numVal = document.getElementById('filterEquipNum').value.trim().toLowerCase();
       const areaVal = document.getElementById('filterArea').value.trim().toLowerCase();
 
       filteredLogs = rawInspectionLogs.filter(row => {
         const formattedDate = formatHistoricalDate(getPropValue(row, ['DATE', 'date', 'Date'], ''));
+        const compStr = String(getPropValue(row, ['COMPANY', 'company'], '')).toLowerCase();
         const eqStr = String(getPropValue(row, ['EQUIPMENT', 'equipment'], '')).toLowerCase();
         const numStr = String(getPropValue(row, ['EQUIPNUM', 'equipnum'], '')).toLowerCase();
         const areaStr = String(getPropValue(row, ['AREA', 'area'], '')).toLowerCase();
 
         const matchYr = !yrVal || formattedDate.toLowerCase().includes(yrVal);
+        const matchComp = !compVal || compStr === compVal || compStr.includes(compVal);
         const matchEq = !eqVal || eqStr === eqVal;
         const matchNum = !numVal || numStr.includes(numVal);
         const matchArea = !areaVal || areaStr.includes(areaVal);
 
-        return matchYr && matchEq && matchNum && matchArea;
+        return matchYr && matchComp && matchEq && matchNum && matchArea;
       });
 
       // SORT DESCENDING using standardized YYYY-MM-DD HHmm format
