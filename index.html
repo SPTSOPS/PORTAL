@@ -488,7 +488,7 @@
           </div>
         </div>
 
-        <!-- Module 3: Walkie Talkie Declaration -->
+        <!-- Module 3: Walkie Talkie Declaration / Scan -->
         <div id="card-walkie-talkie" class="nav-card-teal" onclick="navigateTo('modules/walkie-talkie-declaration.html')">
           <div class="nav-icon-box">
             <svg viewBox="0 0 24 24"><rect x="5" y="9" width="14" height="12" rx="2"/><path d="M12 9V3"/><circle cx="12" cy="3" r="1"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="16" x2="13" y2="16"/></svg>
@@ -719,7 +719,9 @@
 
         if (response.ok && (result.status === 'success' || result.Title || result.NAME || result.ID || result.COMPANY_ID || result.name)) {
           currentUser = result;
-          sessionStorage.setItem('userSession', JSON.stringify(result));
+          const sessionJson = JSON.stringify(result);
+          sessionStorage.setItem('userSession', sessionJson);
+          sessionStorage.setItem('LOGIN_ID', sessionJson);
           showHomeView();
         } else {
           showError(result.message || 'Invalid Username or Password.');
@@ -759,20 +761,34 @@
         if (card) card.classList.remove('hidden');
       });
 
-      if (!currentUser) return;
+      let walkieTarget = 'modules/walkie-talkie-declaration.html';
+      let walkieTitle = 'Walkie Talkie Declaration';
+      let walkieSubtitle = 'Submit daily walkie-talkie usage';
 
-      const rawAccess = getPropValue(currentUser, ['Access', 'access', 'ACCESS'], '');
-      const accessLevel = (rawAccess === 'N/A' || rawAccess === 'null') ? '' : String(rawAccess).trim();
+      if (currentUser) {
+        const rawAccess = getPropValue(currentUser, ['Access', 'access', 'ACCESS'], '');
+        const accessLevel = (rawAccess === 'N/A' || rawAccess === 'null') ? '' : String(rawAccess).trim();
 
-      if (accessLevel === '1') {
-        if (mpCard) mpCard.classList.add('hidden');
-      } else if (accessLevel === '2') {
-        if (eqCard) eqCard.classList.add('hidden');
-      } else if (accessLevel === '3') {
-        if (eqCard) eqCard.classList.add('hidden');
-        if (mpCard) mpCard.classList.add('hidden');
-        if (wtCard) wtCard.classList.add('hidden');
-        if (scanCard) scanCard.classList.add('hidden');
+        if (accessLevel === '0') {
+          walkieTarget = 'modules/walkiescan.html';
+          walkieTitle = 'Walkie Scan';
+          walkieSubtitle = 'Scan & declare walkie-talkie ISSI';
+        } else if (accessLevel === '1') {
+          if (mpCard) mpCard.classList.add('hidden');
+        } else if (accessLevel === '2') {
+          if (eqCard) eqCard.classList.add('hidden');
+        } else if (accessLevel === '3') {
+          if (eqCard) eqCard.classList.add('hidden');
+          if (mpCard) mpCard.classList.add('hidden');
+        }
+      }
+
+      if (wtCard) {
+        wtCard.onclick = () => navigateTo(walkieTarget);
+        const titleEl = wtCard.querySelector('.nav-card-title-white');
+        const subEl = wtCard.querySelector('.nav-card-sub-white');
+        if (titleEl) titleEl.innerText = walkieTitle;
+        if (subEl) subEl.innerText = walkieSubtitle;
       }
     }
 
@@ -794,6 +810,7 @@
 
     function handleLogout() {
       sessionStorage.removeItem('userSession');
+      sessionStorage.removeItem('LOGIN_ID');
       currentUser = null;
       document.getElementById('usernameInput').value = '';
       document.getElementById('passwordInput').value = '';
