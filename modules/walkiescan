@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Walkie Talkie Serial Number</title>
+  <style>
+    :root {
+      --header-teal: #11627e;
+      --pill-active: #11627e;
+      --pill-inactive: #c9dce2;
+      --dark-border: #0a2530;
+      --scan-blue: #18a0fb;
+      --bg-gray: #eff3f6;
+      --card-border: #e2e8f0;
+      --danger-bg: #fee2e2;
+      --danger-text: #dc2626;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      background-color: #dde3e8;
+      display: flex;
+      justify-content: center;
+    }
+
+    .phone-shell {
+      width: 100%;
+      max-width: 430px;
+      height: 100dvh;
+      max-height: 100dvh;
+      background-color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.12);
+    }
+
+    /* Top Teal Navigation Bar */
+    .app-header {
+      background-color: var(--header-teal);
+      border-bottom: 2px solid var(--dark-border);
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: #ffffff;
+      flex-shrink: 0;
+    }
+
+    .home-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1.5px solid rgba(255, 255, 255, 0.45);
+      border-radius: 8px;
+      color: #ffffff;
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 10px;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .home-btn:active {
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    .header-title {
+      font-size: clamp(15px, 4.3vw, 18px);
+      font-weight: 500;
+      letter-spacing: 0.2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Responsive Input Section */
+    .input-section {
+      padding: 12px 12px 10px;
+      background-color: #ffffff;
+      flex-shrink: 0;
+    }
+
+    .input-grid {
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .pill-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1.25;
+      min-width: 0;
+    }
+
+    .prefix-pill {
+      height: 36px;
+      width: 100%;
+      border-radius: 8px;
+      border: 1.5px solid #1e3a46;
+      font-size: clamp(12px, 3.4vw, 14px);
+      font-weight: 600;
+      letter-spacing: 0.2px;
+      padding: 0 6px;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .prefix-pill.active {
+      background-color: var(--pill-active);
+      color: #ffffff;
+      border-color: var(--dark-border);
+    }
+
+    .prefix-pill:not(.active) {
+      background-color: var(--pill-inactive);
+      color: #ffffff;
+      border-color: #64748b;
+    }
+
+    .digit-box {
+      flex: 1;
+      min-width: 0;
+      height: 78px;
+      border: 3px solid var(--dark-border);
+      border-radius: 15px;
+      font-size: clamp(26px, 7.5vw, 34px);
+      font-weight: 700;
+      text-align: center;
+      color: var(--text-main);
+      outline: none;
+      letter-spacing: 1.5px;
+      background: #ffffff;
+      padding: 0 4px;
+    }
+
+    .digit-box:focus {
+      border-color: var(--header-teal);
+      box-shadow: 0 0 0 3px rgba(17, 98, 126, 0.15);
+    }
+
+    .digit-box::placeholder {
+      color: #cbd5e1;
+      font-weight: 500;
+    }
+
+    .scan-btn {
+      flex-shrink: 0;
+      width: 62px;
+      height: 78px;
+      background: #f0f9ff;
+      border: 1.5px solid #bae6fd;
+      color: var(--scan-blue);
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .scan-btn:active {
+      background: #e0f2fe;
+    }
+
+    /* Subtle Sync & Refresh Bar */
+    .sync-strip {
+      margin-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .refresh-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      color: var(--header-teal);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .refresh-btn:active {
+      background: #e2e8f0;
+    }
+
+    .refresh-btn:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    .refresh-btn.spinning svg {
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      100% { transform: rotate(360deg); }
+    }
+
+    /* Bottom Scanned Items Workspace */
+    .list-workspace {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--bg-gray);
+      padding: 10px 10px 12px;
+      border-top: 1px solid #e2e8f0;
+    }
+
+    .list-card-wrapper {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 16px;
+      padding: 10px 8px 8px;
+    }
+
+    .list-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 2px 8px;
+      border-bottom: 1px solid #e2e8f0;
+      margin-bottom: 8px;
+      flex-shrink: 0;
+    }
+
+    .list-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--header-teal);
+      letter-spacing: 0.4px;
+    }
+
+    .clear-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background-color: var(--danger-bg);
+      color: var(--danger-text);
+      border: 1px solid #fecaca;
+      border-radius: 7px;
+      padding: 4px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Compact Scrollable List */
+    .scanned-list {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* Compact Scanned Card with Left-Shifted Text, Colored DEPT Pill & Right Delete */
+    .item-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #ffffff;
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 7px 6px 7px 8px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+      flex-shrink: 0;
+      gap: 6px;
+    }
+
+    .item-left {
+      display: flex;
+      align-items: flex-start;
+      gap: 5px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .item-index {
+      font-size: clamp(13.5px, 3.8vw, 15px);
+      font-weight: 800;
+      color: #000000;
+      line-height: 1.25;
+      flex-shrink: 0;
+    }
+
+    .item-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    /* Single-Line Asset + Days Ago */
+    .item-top-line {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: nowrap;
+      white-space: nowrap;
+      gap: 8px;
+      margin-bottom: 2px;
+      overflow: hidden;
+    }
+
+    .item-wt-no {
+      font-size: clamp(13.5px, 3.9vw, 16px);
+      font-weight: 800;
+      color: #000000;
+      letter-spacing: 0.1px;
+    }
+
+    .item-age {
+      font-size: clamp(11px, 3.1vw, 12px);
+      color: #1e293b;
+      font-weight: 500;
+    }
+
+    /* Right-Side Colored Oval DEPT Pill Badge */
+    .dept-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 56px;
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1.5px solid #0a2530;
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      color: #ffffff;
+      flex-shrink: 0;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    }
+
+    .dept-ops {
+      background-color: #0c546e;
+      border-color: #073344;
+    }
+
+    .dept-csd {
+      background-color: #c2410c;
+      border-color: #7c2d12;
+    }
+
+    .dept-fem {
+      background-color: #15803d;
+      border-color: #14532d;
+    }
+
+    .dept-qhsse {
+      background-color: #6d28d9;
+      border-color: #4c1d95;
+    }
+
+    .dept-default {
+      background-color: #475569;
+      border-color: #1e293b;
+    }
+
+    /* Side-by-Side ISSI & S/N Row */
+    .item-sub-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: nowrap;
+      white-space: nowrap;
+      gap: 10px;
+      font-size: clamp(11px, 3.1vw, 12px);
+      color: #0f172a;
+      line-height: 1.3;
+      overflow: hidden;
+    }
+
+    .not-found-badge {
+      display: inline-block;
+      margin-top: 2px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #b45309;
+      background: #fef3c7;
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    /* Smaller Right-Aligned Remove Button */
+    .remove-btn {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background-color: #fef2f2;
+      border: 1px solid #fecaca;
+      color: var(--danger-text);
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .empty-state {
+      margin: auto;
+      text-align: center;
+      padding: 20px 16px;
+      color: #94a3b8;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="phone-shell">
+  <!-- Top Teal Header -->
+  <header class="app-header">
+    <a href="https://sptsops.github.io/PORTAL/" class="home-btn">‹ Home</a>
+    <div class="header-title">Walkie Talkie Serial Number</div>
+  </header>
+
+  <!-- Prefix Pills + 3-Digit Input + Scan -->
+  <section class="input-section">
+    <form class="input-grid" onsubmit="event.preventDefault(); handleScan();">
+      <div class="pill-stack">
+        <button type="button" class="prefix-pill active" data-prefix="BLD701-WTR-" onclick="selectPrefix(this)">BLD701-WTR-</button>
+        <button type="button" class="prefix-pill" data-prefix="SPT-WTR-" onclick="selectPrefix(this)">SPT-WTR-</button>
+      </div>
+
+      <input
+        type="tel"
+        id="digitInput"
+        class="digit-box"
+        maxlength="3"
+        inputmode="numeric"
+        enterkeyhint="send"
+        pattern="[0-9]*"
+        placeholder="056"
+        autocomplete="off"
+      />
+
+      <button type="submit" class="scan-btn">Scan</button>
+    </form>
+
+    <div class="sync-strip">
+      <span id="syncStatusText">Memory: 0 units</span>
+      <button type="button" class="refresh-btn" id="refreshBtn" onclick="syncWalkieData(true)">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="23 4 23 10 17 10"></polyline>
+          <polyline points="1 20 1 14 7 14"></polyline>
+          <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+        </svg>
+        <span id="refreshBtnLabel">Refresh</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Scanned Items List -->
+  <main class="list-workspace">
+    <div class="list-card-wrapper">
+      <div class="list-header">
+        <div class="list-title" id="scannedCountTitle">SCANNED ITEMS (0)</div>
+        <button type="button" class="clear-btn" onclick="clearAllScanned()">
+          🗑️ Clear All
+        </button>
+      </div>
+
+      <div class="scanned-list" id="scannedList"></div>
+    </div>
+  </main>
+</div>
+
+<script>
+  const POWER_AUTOMATE_URL = "https://default227dccee4218411f91e74dabddf0f5.f8.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/20/workflows/709a9af9ff1e40dfa1a2d7b7c2e26f73/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=ZoGeB3OVNnmrU41yCRKQOTSZHzWWPYc_9fg3J6zTXI0";
+
+  const CACHE_KEY = "spts_walkiedata_cache_final_v1";
+  const CACHE_TIME_KEY = "spts_walkiedata_time_final_v1";
+  const SCANNED_KEY = "spts_scanned_walkies_final_v1";
+
+  let selectedPrefix = "BLD701-WTR-";
+  let walkieMemoryMap = new Map();
+  let scannedItems = [];
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const hasCache = loadFromMemory();
+    loadScannedItems();
+    renderScannedList(true);
+
+    if (!hasCache) {
+      syncWalkieData(false);
+    }
+
+    const inputEl = document.getElementById("digitInput");
+    inputEl.addEventListener("input", (e) => {
+      e.target.value = e.target.value.replace(/\D/g, "").slice(0, 3);
+    });
+  });
+
+  function selectPrefix(btn) {
+    document.querySelectorAll(".prefix-pill").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    selectedPrefix = btn.dataset.prefix;
+    document.getElementById("digitInput").focus();
+  }
+
+  function decodeODataKey(key) {
+    return key.replace(/_x([0-9a-fA-F]{4})_/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+  }
+
+  function getCol(row, targetName) {
+    if (!row) return "";
+    if (row[targetName] !== undefined) return row[targetName];
+    const cleanTarget = targetName.trim().toLowerCase();
+    for (const key of Object.keys(row)) {
+      if (decodeODataKey(key).trim().toLowerCase() === cleanTarget) {
+        return row[key];
+      }
+    }
+    return "";
+  }
+
+  function normalizeAssetNo(raw) {
+    return String(raw || "").trim().toUpperCase();
+  }
+
+  function loadFromMemory() {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw) {
+      updateSyncStatus();
+      return false;
+    }
+
+    try {
+      const rows = JSON.parse(raw);
+      if (Array.isArray(rows) && rows.length > 0) {
+        buildMemoryIndex(rows);
+        updateSyncStatus();
+        return true;
+      }
+    } catch (e) {
+      console.warn("Cache parse error", e);
+    }
+
+    updateSyncStatus();
+    return false;
+  }
+
+  function buildMemoryIndex(rows) {
+    walkieMemoryMap.clear();
+    rows.forEach(row => {
+      const assetNo = normalizeAssetNo(getCol(row, "Asset No."));
+      if (assetNo) {
+        walkieMemoryMap.set(assetNo, row);
+      }
+    });
+  }
+
+  function updateSyncStatus() {
+    const timeLabel = localStorage.getItem(CACHE_TIME_KEY);
+    const statusEl = document.getElementById("syncStatusText");
+    statusEl.textContent = timeLabel
+      ? `Cached: ${walkieMemoryMap.size} units (${timeLabel})`
+      : `Memory: ${walkieMemoryMap.size} units`;
+  }
+
+  async function syncWalkieData(isManual = false) {
+    const btn = document.getElementById("refreshBtn");
+    const btnLabel = document.getElementById("refreshBtnLabel");
+    const statusEl = document.getElementById("syncStatusText");
+
+    btn.classList.add("spinning");
+    btn.disabled = true;
+    btnLabel.textContent = "Syncing...";
+    statusEl.textContent = "Syncing WALKIEDATA...";
+
+    try {
+      const liveUrl = `${POWER_AUTOMATE_URL}&_t=${Date.now()}`;
+      let res = await fetch(liveUrl, { method: "POST", cache: "no-store" });
+
+      if (res.status === 405 || res.status === 400) {
+        res = await fetch(liveUrl, { method: "GET", cache: "no-store" });
+      }
+
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+
+      const data = await res.json();
+      const rows = Array.isArray(data) ? data : (data.value || data.body || []);
+
+      localStorage.setItem(CACHE_KEY, JSON.stringify(rows));
+      const nowStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      localStorage.setItem(CACHE_TIME_KEY, nowStr);
+
+      buildMemoryIndex(rows);
+      updateSyncStatus();
+
+      scannedItems = scannedItems.map(item => ({
+        ...item,
+        record: walkieMemoryMap.get(normalizeAssetNo(item.code)) || null
+      }));
+      saveScannedItems();
+      renderScannedList(false);
+
+      btnLabel.textContent = isManual ? "Updated" : "Refresh";
+      if (isManual) {
+        setTimeout(() => { btnLabel.textContent = "Refresh"; }, 1200);
+      }
+    } catch (err) {
+      console.error("Sync failed:", err);
+      statusEl.textContent = `Sync failed (${err.message})`;
+      btnLabel.textContent = "Retry";
+    } finally {
+      btn.classList.remove("spinning");
+      btn.disabled = false;
+    }
+  }
+
+  function handleScan() {
+    const inputEl = document.getElementById("digitInput");
+    const digits = inputEl.value.trim();
+
+    if (!/^\d{3}$/.test(digits)) {
+      alert("Please enter 3 digits (e.g. 056).");
+      inputEl.focus();
+      return;
+    }
+
+    const fullCode = `${selectedPrefix}${digits}`;
+    const matchedRecord = walkieMemoryMap.get(normalizeAssetNo(fullCode)) || null;
+
+    scannedItems = scannedItems.filter(item => item.code !== fullCode);
+    scannedItems.push({
+      code: fullCode,
+      record: matchedRecord
+    });
+
+    saveScannedItems();
+    inputEl.value = "";
+
+    // Dismiss mobile numpad keyboard immediately on Scan / Send
+    inputEl.blur();
+    if (document.activeElement && document.activeElement !== document.body) {
+      document.activeElement.blur();
+    }
+
+    renderScannedList(true);
+    setTimeout(() => renderScannedList(true), 120);
+  }
+
+  function removeItem(index) {
+    scannedItems.splice(index, 1);
+    saveScannedItems();
+    renderScannedList(false);
+  }
+
+  function clearAllScanned() {
+    if (scannedItems.length === 0) return;
+    scannedItems = [];
+    saveScannedItems();
+    renderScannedList(false);
+  }
+
+  function saveScannedItems() {
+    localStorage.setItem(SCANNED_KEY, JSON.stringify(scannedItems));
+  }
+
+  function loadScannedItems() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(SCANNED_KEY) || "[]");
+      scannedItems = Array.isArray(saved) ? saved : [];
+    } catch {
+      scannedItems = [];
+    }
+  }
+
+  function formatPreviousUsed(val) {
+    if (val === null || val === undefined || String(val).trim() === "") return "";
+    const str = String(val).trim();
+    if (/^\d+(\.\d+)?$/.test(str)) {
+      const days = Math.round(parseFloat(str));
+      if (days <= 0) return "Today";
+      if (days === 1) return "1 day ago";
+      return `${days} days ago`;
+    }
+    return str;
+  }
+
+  function getDeptBadgeClass(dept) {
+    const code = String(dept || "").trim().toUpperCase();
+    if (code === "OPS" || code === "OPERATION" || code === "OPERATIONS") return "dept-ops";
+    if (code === "CSD") return "dept-csd";
+    if (code === "FEM") return "dept-fem";
+    if (code === "QHSSE" || code === "HSSE") return "dept-qhsse";
+    return "dept-default";
+  }
+
+  function renderScannedList(scrollToBottom = false) {
+    const listEl = document.getElementById("scannedList");
+    const titleEl = document.getElementById("scannedCountTitle");
+    titleEl.textContent = `SCANNED ITEMS (${scannedItems.length})`;
+
+    if (scannedItems.length === 0) {
+      listEl.innerHTML = `<div class="empty-state">Select prefix, enter 3 digits, and tap <b>Scan</b>.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = scannedItems.map((item, idx) => {
+      const r = item.record;
+
+      if (!r) {
+        return `
+          <div class="item-card">
+            <div class="item-left">
+              <div class="item-index">${idx + 1}.</div>
+              <div class="item-body">
+                <div class="item-top-line">
+                  <span class="item-wt-no">${item.code}</span>
+                </div>
+                <span class="not-found-badge">Not found in WALKIEDATA</span>
+              </div>
+            </div>
+            <button type="button" class="remove-btn" onclick="removeItem(${idx})">✕</button>
+          </div>
+        `;
+      }
+
+      const dept = String(getCol(r, "DEPT") || "-").trim().toUpperCase();
+      const deptClass = getDeptBadgeClass(dept);
+      const prevUsed = formatPreviousUsed(getCol(r, "PREVIOUS USED"));
+      const issi = String(getCol(r, "ISSI") || "-").trim();
+      const sn = String(getCol(r, "Radio Serial Number") || "-").trim();
+
+      return `
+        <div class="item-card">
+          <div class="item-left">
+            <div class="item-index">${idx + 1}.</div>
+            <div class="item-body">
+              <div class="item-top-line">
+                <span class="item-wt-no">${item.code}</span>
+                ${prevUsed ? `<span class="item-age">${prevUsed}</span>` : ""}
+              </div>
+              <div class="item-sub-row">
+                <span>ISSI ${issi}</span>
+                <span>S/N : ${sn}</span>
+              </div>
+            </div>
+          </div>
+          <span class="dept-badge ${deptClass}">${dept}</span>
+          <button type="button" class="remove-btn" onclick="removeItem(${idx})">✕</button>
+        </div>
+      `;
+    }).join("");
+
+    if (scrollToBottom) {
+      listEl.scrollTop = listEl.scrollHeight;
+    }
+  }
+</script>
+
+</body>
+</html>
